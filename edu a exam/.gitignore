@@ -1,0 +1,6 @@
+node_modules/
+dist/
+ngrok.exe
+.env
+.env.*
+!.env.example

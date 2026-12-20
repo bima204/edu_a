@@ -1,0 +1,268 @@
+@import "tailwindcss";
+
+:root {
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --edua-navy: #1E3A8A;
+  --edua-blue: #1D4ED8;
+  --edua-blue-bright: #2563EB;
+  --edua-red: #D81F26;
+  --edua-input-bg: #EBF1FA;
+}
+
+/* EduA Signature Ambient Background (Exact match: Cool Blue left -> White center -> Blush Pink right) */
+.edua-auth-bg {
+  background-color: #fafcff;
+  background-image:
+    radial-gradient(ellipse 55% 65% at 8% 55%, rgba(219, 234, 254, 0.58) 0%, rgba(239, 246, 255, 0.18) 55%, transparent 80%),
+    radial-gradient(ellipse 52% 62% at 95% 48%, rgba(254, 226, 226, 0.5) 0%, rgba(255, 241, 242, 0.15) 55%, transparent 80%),
+    linear-gradient(125deg, #f3f7fe 0%, #ffffff 48%, #fff6f7 100%);
+}
+
+.edua-page-bg {
+  background-color: #eef3fb;
+  background-image:
+    radial-gradient(rgba(29, 53, 135, 0.075) 1.1px, transparent 1.1px),
+    radial-gradient(ellipse 46% 52% at 6% 8%, rgba(37, 99, 235, 0.26) 0%, rgba(59, 130, 246, 0.10) 42%, transparent 72%),
+    radial-gradient(ellipse 44% 50% at 94% 10%, rgba(228, 26, 44, 0.18) 0%, rgba(251, 113, 133, 0.08) 45%, transparent 74%),
+    radial-gradient(ellipse 48% 52% at 18% 92%, rgba(29, 53, 135, 0.20) 0%, rgba(99, 102, 241, 0.09) 45%, transparent 74%),
+    radial-gradient(ellipse 45% 48% at 88% 88%, rgba(244, 63, 94, 0.16) 0%, rgba(254, 205, 211, 0.12) 48%, transparent 75%),
+    linear-gradient(135deg, #e5eefa 0%, #f1f5fc 46%, #faecef 100%);
+  background-size: 26px 26px, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+  background-attachment: fixed;
+}
+
+.edua-btn-primary {
+  background: linear-gradient(90deg, #1b3889 0%, #264fbe 100%);
+  box-shadow: 0 8px 20px -6px rgba(27, 56, 137, 0.42);
+  transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.edua-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: 0 12px 28px -8px rgba(30, 58, 138, 0.55);
+}
+
+.edua-btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-sans);
+  }
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+.dark ::-webkit-scrollbar-thumb,
+[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+
+.theme-warm ::-webkit-scrollbar-thumb,
+[data-theme="warm"] ::-webkit-scrollbar-thumb {
+  background: #d5c7b3;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover,
+[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+.theme-warm ::-webkit-scrollbar-thumb:hover,
+[data-theme="warm"] ::-webkit-scrollbar-thumb:hover {
+  background: #bfaea2;
+}
+
+/* ==========================================================================
+   PROCTOR EYE-CARE THEME SYSTEM (NON-DESTRUCTIVE & FULLY COMPATIBLE)
+   ========================================================================== */
+
+/* 1. DARK MODE (REDUP MALAM ANTI-SILAU) */
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+[data-theme="dark"] .edua-page-bg,
+[data-theme="dark"] div[class*="bg-[url('/bg-proctor.jpg')]"] {
+  background-color: #0b1120;
+  background-image: 
+    radial-gradient(circle at 12% 15%, rgba(30, 58, 138, 0.22) 0%, transparent 55%),
+    radial-gradient(circle at 88% 85%, rgba(220, 38, 38, 0.10) 0%, transparent 55%),
+    linear-gradient(180deg, #0b1120 0%, #0f172a 100%);
+}
+
+[data-theme="dark"] .bg-white\/40,
+[data-theme="dark"] .bg-white\/50,
+[data-theme="dark"] .bg-white\/60,
+[data-theme="dark"] .bg-white\/70 {
+  background-color: rgba(15, 23, 42, 0.75);
+  border-color: rgba(51, 65, 85, 0.5);
+}
+
+[data-theme="dark"] .bg-white\/80,
+[data-theme="dark"] .bg-white\/90,
+[data-theme="dark"] .bg-white\/95 {
+  background-color: rgba(15, 23, 42, 0.92);
+  border-color: rgba(51, 65, 85, 0.6);
+}
+
+[data-theme="dark"] h1, 
+[data-theme="dark"] h2, 
+[data-theme="dark"] h3, 
+[data-theme="dark"] h4, 
+[data-theme="dark"] h5, 
+[data-theme="dark"] h6 {
+  color: #f8fafc;
+}
+
+[data-theme="dark"] .text-slate-800,
+[data-theme="dark"] .text-slate-900,
+[data-theme="dark"] .text-slate-700 {
+  color: #f1f5f9;
+}
+
+[data-theme="dark"] .text-slate-600,
+[data-theme="dark"] .text-slate-500 {
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .border-slate-200 {
+  border-color: #334155;
+}
+
+[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
+[data-theme="dark"] select,
+[data-theme="dark"] textarea {
+  background-color: rgba(15, 23, 42, 0.85);
+  border-color: rgba(71, 85, 105, 0.65);
+  color: #f8fafc;
+}
+
+[data-theme="dark"] input::placeholder,
+[data-theme="dark"] textarea::placeholder {
+  color: #64748b;
+}
+
+[data-theme="dark"] table th {
+  background-color: transparent;
+  color: #94a3b8;
+  border-color: rgba(51, 65, 85, 0.5);
+}
+
+[data-theme="dark"] table td {
+  border-color: rgba(51, 65, 85, 0.4);
+  color: #e2e8f0;
+}
+
+[data-theme="dark"] table tr:hover td {
+  background-color: rgba(51, 65, 85, 0.25);
+}
+
+
+/* 2. WARM MODE (LEMBUT MATA SEPIA EYE-CARE) */
+[data-theme="warm"],
+.theme-warm,
+[data-theme="warm"] body,
+.theme-warm body {
+  background-color: #f7f3eb;
+  color: #3e2723;
+}
+
+[data-theme="warm"] .edua-page-bg,
+[data-theme="warm"] div[class*="bg-[url('/bg-proctor.jpg')]"] {
+  background-color: #f7f3eb;
+  background-image: 
+    radial-gradient(circle at 12% 15%, rgba(254, 250, 242, 0.88) 0%, transparent 60%),
+    radial-gradient(circle at 88% 85%, rgba(243, 235, 222, 0.88) 0%, transparent 60%),
+    linear-gradient(180deg, #f7f3eb 0%, #f2ebe0 100%);
+}
+
+[data-theme="warm"] .bg-white\/40,
+[data-theme="warm"] .bg-white\/50,
+[data-theme="warm"] .bg-white\/60,
+[data-theme="warm"] .bg-white\/70 {
+  background-color: rgba(254, 252, 248, 0.88);
+  border-color: rgba(226, 216, 201, 0.75);
+}
+
+[data-theme="warm"] .bg-white\/80,
+[data-theme="warm"] .bg-white\/90,
+[data-theme="warm"] .bg-white\/95 {
+  background-color: rgba(254, 252, 248, 0.96);
+  border-color: rgba(226, 216, 201, 0.85);
+}
+
+[data-theme="warm"] h1, 
+[data-theme="warm"] h2, 
+[data-theme="warm"] h3, 
+[data-theme="warm"] h4, 
+[data-theme="warm"] h5, 
+[data-theme="warm"] h6 {
+  color: #3e2723;
+}
+
+[data-theme="warm"] .text-slate-800,
+[data-theme="warm"] .text-slate-900,
+[data-theme="warm"] .text-slate-700 {
+  color: #3e2723;
+}
+
+[data-theme="warm"] .text-slate-600,
+[data-theme="warm"] .text-slate-500 {
+  color: #795548;
+}
+
+[data-theme="warm"] .border-slate-200 {
+  border-color: #e5dacb;
+}
+
+[data-theme="warm"] input:not([type="checkbox"]):not([type="radio"]),
+[data-theme="warm"] select,
+[data-theme="warm"] textarea {
+  background-color: #fffdf9;
+  border-color: #d8ccba;
+  color: #3e2723;
+}
+
+[data-theme="warm"] input::placeholder,
+[data-theme="warm"] textarea::placeholder {
+  color: #a19082;
+}
+
+[data-theme="warm"] table th {
+  background-color: transparent;
+  color: #5d4037;
+  border-color: rgba(220, 208, 190, 0.7);
+}
+
+[data-theme="warm"] table td {
+  border-color: rgba(230, 220, 205, 0.6);
+  color: #3e2723;
+}
+
+[data-theme="warm"] table tr:hover td {
+  background-color: rgba(245, 238, 227, 0.6);
+}

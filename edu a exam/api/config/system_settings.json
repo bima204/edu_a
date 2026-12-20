@@ -1,0 +1,20 @@
+{
+  "serverIp": "127.0.0.1",
+  "serverPort": 5001,
+  "offlineMode": false,
+  "sebEnabled": false,
+  "blockMultiLogin": false,
+  "sebQuitPassword": "stimik123",
+  "audioAutoPlay": true,
+  "strictOnePlay": true,
+  "requireAudioCheck": true,
+  "preloadAllAudio": true,
+  "language": "id",
+  "examFontSize": "normal",
+  "examTheme": "light",
+  "showQuestionGrid": true,
+  "compactView": false,
+  "updatedAt": "2026-12-13T09:11:45.046Z",
+  "integrationApiKey": "edua_0f617dc2cdc80d1c343ba99d79ce4a33e167caf2",
+  "integrationUpdatedAt": "2026-12-13T09:11:45.046Z"
+}

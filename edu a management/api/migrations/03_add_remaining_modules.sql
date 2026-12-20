@@ -1,0 +1,103 @@
+-- ============================================================================
+-- EduA Management — Migrasi 03: Modul Lanjutan (Bahasa Indonesia)
+-- Inventaris/Stok, Penjualan Lain (Other Income), Hari Libur, Two-Way Reviews,
+-- Presensi Staf GPS, & Pengumuman.
+-- ============================================================================
+
+USE `edua_management`;
+
+CREATE TABLE IF NOT EXISTS `barang_inventaris` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `cabang_id` INT UNSIGNED NOT NULL,
+  `kode_barang` VARCHAR(30) NOT NULL,
+  `nama_barang` VARCHAR(120) NOT NULL,
+  `kategori` VARCHAR(60) NOT NULL DEFAULT 'Modul / Buku',
+  `harga_jual` DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+  `stok` INT NOT NULL DEFAULT 0,
+  `batas_minimum` INT NOT NULL DEFAULT 5,
+  `status_aktif` TINYINT(1) NOT NULL DEFAULT 1,
+  `dibuat_pada` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY `unik_cabang_barang` (`cabang_id`, `kode_barang`),
+  CONSTRAINT `fk_barang_cabang` FOREIGN KEY (`cabang_id`) REFERENCES `cabang`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `penjualan_lain` (
+  `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `cabang_id` INT UNSIGNED NOT NULL,
+  `barang_id` INT UNSIGNED NOT NULL,
+  `siswa_id` INT UNSIGNED NULL,
+  `jumlah` INT UNSIGNED NOT NULL DEFAULT 1,
+  `harga_satuan` DECIMAL(15,2) NOT NULL,
+  `total_nominal` DECIMAL(15,2) NOT NULL,
+  `metode` ENUM('tunai','transfer_manual','qris_dinamis') NOT NULL DEFAULT 'tunai',
+  `keterangan` VARCHAR(255) NULL,
+  `dijual_pada` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_jual_cabang` FOREIGN KEY (`cabang_id`) REFERENCES `cabang`(`id`),
+  CONSTRAINT `fk_jual_barang` FOREIGN KEY (`barang_id`) REFERENCES `barang_inventaris`(`id`),
+  CONSTRAINT `fk_jual_siswa` FOREIGN KEY (`siswa_id`) REFERENCES `siswa`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `hari_libur` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `cabang_id` INT UNSIGNED NOT NULL,
+  `tanggal` DATE NOT NULL,
+  `nama_libur` VARCHAR(120) NOT NULL,
+  `jenis` ENUM('libur_penuh','event_spesial') NOT NULL DEFAULT 'libur_penuh',
+  `jam_acara` VARCHAR(60) NULL,
+  `lokasi` VARCHAR(140) NULL,
+  `deskripsi` TEXT NULL,
+  `sumber` VARCHAR(40) NOT NULL DEFAULT 'Lembaga',
+  `dibuat_pada` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY `unik_cabang_libur` (`cabang_id`, `tanggal`),
+  CONSTRAINT `fk_libur_cabang` FOREIGN KEY (`cabang_id`) REFERENCES `cabang`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `peserta_event_libur` (
+  `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `hari_libur_id` INT UNSIGNED NOT NULL,
+  `siswa_id` INT UNSIGNED NOT NULL,
+  `dibuat_pada` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY `unik_peserta_event` (`hari_libur_id`, `siswa_id`),
+  CONSTRAINT `fk_pel_libur` FOREIGN KEY (`hari_libur_id`) REFERENCES `hari_libur`(`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_pel_siswa` FOREIGN KEY (`siswa_id`) REFERENCES `siswa`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `ulasan_sesi` (
+  `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `sesi_id` BIGINT UNSIGNED NULL,
+  `siswa_id` INT UNSIGNED NULL,
+  `tutor_id` INT UNSIGNED NULL,
+  `arah_ulasan` ENUM('siswa_ke_tutor','tutor_ke_siswa') NOT NULL DEFAULT 'tutor_ke_siswa',
+  `rating` TINYINT UNSIGNED NOT NULL DEFAULT 5,
+  `komentar` TEXT NOT NULL,
+  `dibuat_pada` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_ulasan_sesi` FOREIGN KEY (`sesi_id`) REFERENCES `sesi_kelas`(`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_ulasan_siswa` FOREIGN KEY (`siswa_id`) REFERENCES `siswa`(`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_ulasan_tutor` FOREIGN KEY (`tutor_id`) REFERENCES `tutor`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `presensi_pegawai` (
+  `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `pengguna_id` INT UNSIGNED NOT NULL,
+  `area_id` INT UNSIGNED NULL,
+  `jenis` ENUM('masuk','pulang','khusus') NOT NULL DEFAULT 'masuk',
+  `latitude` DECIMAL(10,7) NULL,
+  `longitude` DECIMAL(10,7) NULL,
+  `jarak_meter` INT NULL,
+  `dalam_radius` TINYINT(1) NOT NULL DEFAULT 1,
+  `catatan` VARCHAR(255) NULL,
+  `dicatat_pada` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_pp_pengguna` FOREIGN KEY (`pengguna_id`) REFERENCES `pengguna`(`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_pp_area` FOREIGN KEY (`area_id`) REFERENCES `area_presensi`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `pengumuman` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `cabang_id` INT UNSIGNED NOT NULL,
+  `judul` VARCHAR(140) NOT NULL,
+  `isi` TEXT NOT NULL,
+  `audiens` ENUM('semua','staf','tutor','siswa') NOT NULL DEFAULT 'semua',
+  `status_aktif` TINYINT(1) NOT NULL DEFAULT 1,
+  `dibuat_pada` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_pengumuman_cabang` FOREIGN KEY (`cabang_id`) REFERENCES `cabang`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

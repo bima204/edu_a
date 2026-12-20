@@ -1,0 +1,443 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-edua-navy: #203989;
+  --color-edua-navy-dark: #163184;
+  --color-edua-navy-soft: #EEF1FA;
+  --color-edua-red: #E41A2C;
+  --color-edua-red-dark: #E31225;
+  --color-edua-red-soft: #FDF0F1;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+html,
+body,
+.sidebar-scroll {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.sidebar-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Animasi transisi halaman ringan (GPU-only: opacity + transform) */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.page-enter {
+  animation: page-enter 0.18s ease-out;
+}
+
+/* Mode Hangat / Perlindungan Mata — Palet Terracotta Warm Kohesif */
+html.warm {
+  --warm-accent: #c2410c;
+  --warm-accent-hover: #9a3412;
+  --warm-bg: #fbf6ee;
+  --warm-sidebar: #f6eedf;
+  --warm-card: #fffdf8;
+  --warm-sand: #f3e7d3;
+  --warm-border: #eadfcb;
+  --warm-text: #2b2118;
+  --warm-muted: #7a6a58;
+  --warm-positive: #3f7d58;
+  --warm-negative: #b42318;
+  --warm-warning: #b45309;
+}
+
+html.warm body,
+html.warm .bg-slate-50 {
+  background-color: var(--warm-bg) !important;
+  color: var(--warm-text) !important;
+}
+
+html.warm aside {
+  background-color: var(--warm-sidebar) !important;
+  border-color: var(--warm-border) !important;
+}
+
+html.warm header {
+  background-color: rgba(251, 246, 238, 0.94) !important;
+  border-color: var(--warm-border) !important;
+}
+
+html.warm footer {
+  border-color: var(--warm-border) !important;
+  color: var(--warm-muted) !important;
+}
+
+/* Kartu & kedalaman shadow cokelat lembut */
+html.warm .bg-white,
+html.warm .bg-white\/85,
+html.warm .bg-white\/95 {
+  background-color: var(--warm-card) !important;
+}
+
+html.warm .shadow-sm,
+html.warm .shadow-md,
+html.warm .shadow-lg,
+html.warm .shadow-xl,
+html.warm .shadow-2xl {
+  box-shadow: 0 6px 18px rgba(120, 72, 20, 0.08) !important;
+}
+
+/* Tint sand/peach hangat untuk kotak angka kecil & surface sekunder */
+html.warm .bg-slate-100,
+html.warm .bg-slate-50\/80,
+html.warm .bg-slate-50\/70,
+html.warm .bg-slate-50\/60,
+html.warm .bg-slate-50\/50 {
+  background-color: var(--warm-sand) !important;
+}
+
+/* Border cokelat muda hangat */
+html.warm .border-slate-200,
+html.warm .border-slate-100,
+html.warm .border-slate-300 {
+  border-color: var(--warm-border) !important;
+}
+
+html.warm .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--warm-border) !important;
+}
+
+/* Tipografi cokelat hangat (tanpa hitam/abu murni) */
+html.warm .text-slate-900,
+html.warm .text-slate-800,
+html.warm .text-slate-700 {
+  color: var(--warm-text) !important;
+}
+
+html.warm .text-slate-600,
+html.warm .text-slate-500,
+html.warm .text-slate-400 {
+  color: var(--warm-muted) !important;
+}
+
+/* Angka lebih ramah di mode warm (Plus Jakarta Sans + tabular-nums) */
+html.warm .font-mono {
+  font-family: var(--font-sans) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* Ganti aksen biru dingin → Terracotta Warm (#C2410C) */
+html.warm .bg-edua-navy {
+  background: linear-gradient(135deg, #c2410c 0%, #ea580c 100%) !important;
+  color: #fffbf5 !important;
+}
+
+html.warm .hover\:bg-edua-navy-dark:hover,
+html.warm .hover\:bg-edua-navy:hover {
+  background: #9a3412 !important;
+  color: #fffbf5 !important;
+}
+
+html.warm .bg-edua-navy-soft,
+html.warm .hover\:bg-edua-navy-soft:hover {
+  background-color: #f9e8db !important;
+  color: #9a3412 !important;
+}
+
+html.warm .text-edua-navy {
+  color: #9a3412 !important;
+}
+
+/* Ikon di sidebar bernuansa cokelat hangat */
+html.warm aside nav a:not(.bg-edua-navy) svg {
+  color: #7c6248 !important;
+}
+html.warm aside nav a.bg-edua-navy svg {
+  color: #fffbf5 !important;
+}
+
+/* Status warna hangat selaras (sage, merah bata, amber) */
+html.warm .text-emerald-700,
+html.warm .text-emerald-600 {
+  color: var(--warm-positive) !important;
+}
+html.warm .bg-emerald-50 {
+  background-color: #e9f2ec !important;
+}
+html.warm .bg-emerald-500,
+html.warm .bg-emerald-600 {
+  background-color: var(--warm-positive) !important;
+}
+
+html.warm .text-edua-red {
+  color: var(--warm-negative) !important;
+}
+html.warm .bg-edua-red-soft {
+  background-color: #f9e6e4 !important;
+}
+html.warm .bg-edua-red {
+  background-color: var(--warm-negative) !important;
+}
+html.warm .border-t-edua-red {
+  border-top-color: var(--warm-negative) !important;
+}
+html.warm .border-t-emerald-500 {
+  border-top-color: var(--warm-positive) !important;
+}
+
+html.warm .text-amber-800,
+html.warm .text-amber-700 {
+  color: var(--warm-warning) !important;
+}
+html.warm .bg-amber-50 {
+  background-color: #fbf0da !important;
+}
+
+/* Form controls */
+html.warm input,
+html.warm select,
+html.warm textarea {
+  color: var(--warm-text) !important;
+  border-color: var(--warm-border) !important;
+}
+html.warm input:focus,
+html.warm select:focus,
+html.warm textarea:focus {
+  border-color: var(--warm-accent) !important;
+}
+
+/* ============================================================================
+   Mode Gelap — Espresso Warm Dark Mode (satu keluarga dengan mode Warm!)
+   Background paling gelap (#1A1512), kartu lebih terang (#241D18),
+   elevated/hover paling terang (#2D251F), tanpa neon & tanpa putih sisa.
+   ============================================================================ */
+html.dark {
+  --dark-accent: #e2693a;
+  --dark-accent-hover: #c2410c;
+  --dark-bg: #1a1512;
+  --dark-sidebar: #15110e;
+  --dark-card: #241d18;
+  --dark-elevated: #2d251f;
+  --dark-border: #3a3028;
+  --dark-text: #f3e9dc;
+  --dark-muted: #b3a28f;
+  --dark-positive: #7fb88f;
+  --dark-negative: #e5736a;
+  --dark-warning: #e0a458;
+}
+
+html.dark body,
+html.dark .bg-slate-50,
+html.dark .dark\:bg-slate-950 {
+  background-color: var(--dark-bg) !important;
+  color: var(--dark-text) !important;
+}
+
+html.dark aside,
+html.dark .dark\:bg-slate-900 {
+  background-color: var(--dark-card) !important;
+  border-color: var(--dark-border) !important;
+}
+
+html.dark aside {
+  background-color: var(--dark-sidebar) !important;
+}
+
+html.dark header,
+html.dark .dark\:bg-slate-900\/85 {
+  background-color: rgba(26, 21, 18, 0.92) !important;
+  border-color: var(--dark-border) !important;
+}
+
+html.dark footer {
+  border-color: var(--dark-border) !important;
+  color: var(--dark-muted) !important;
+}
+
+/* Elevated surfaces & kotak angka kecil */
+html.dark .dark\:bg-slate-800,
+html.dark .dark\:bg-slate-800\/60,
+html.dark .dark\:bg-slate-800\/50,
+html.dark .dark\:bg-slate-800\/40,
+html.dark .bg-slate-100 {
+  background-color: var(--dark-elevated) !important;
+}
+
+html.dark .border-slate-200,
+html.dark .border-slate-100,
+html.dark .border-slate-300,
+html.dark .dark\:border-slate-800,
+html.dark .dark\:border-slate-700 {
+  border-color: var(--dark-border) !important;
+}
+
+html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+html.dark .dark\:divide-slate-800 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--dark-border) !important;
+}
+
+/* Teks krem hangat & sekunder yang terbaca jelas */
+html.dark .dark\:text-white,
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .dark\:text-slate-100,
+html.dark .dark\:text-slate-200 {
+  color: var(--dark-text) !important;
+}
+
+html.dark .text-slate-600,
+html.dark .text-slate-500,
+html.dark .text-slate-400,
+html.dark .dark\:text-slate-300 {
+  color: var(--dark-muted) !important;
+}
+
+/* Angka ramah tabular-nums */
+html.dark .font-mono {
+  font-family: var(--font-sans) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* Aksen terracotta terang & kartu highlight gradasi hangat */
+html.dark .bg-edua-navy {
+  background: linear-gradient(135deg, #7c2d12 0%, #c2410c 100%) !important;
+  color: #fffbf5 !important;
+  border: 1px solid rgba(226, 105, 58, 0.35) !important;
+}
+
+html.dark .hover\:bg-edua-navy-dark:hover,
+html.dark .hover\:bg-edua-navy:hover {
+  background: #c2410c !important;
+  color: #fffbf5 !important;
+}
+
+html.dark .bg-edua-navy-soft {
+  background-color: rgba(226, 105, 58, 0.16) !important;
+  color: #f3b193 !important;
+}
+
+html.dark .text-edua-navy,
+html.dark .dark\:text-blue-300,
+html.dark .dark\:text-blue-400 {
+  color: var(--dark-accent) !important;
+}
+
+/* Sidebar icons terlihat jelas */
+html.dark aside nav a:not(.bg-edua-navy) svg {
+  color: #b3a28f !important;
+}
+html.dark aside nav a.bg-edua-navy svg {
+  color: #fffbf5 !important;
+}
+html.dark aside nav a:not(.bg-edua-navy):hover {
+  background-color: var(--dark-elevated) !important;
+  color: var(--dark-text) !important;
+}
+
+/* Badge & status desaturasi (tidak neon, tidak putih sisa!) */
+html.dark .bg-emerald-50 {
+  background-color: rgba(127, 184, 143, 0.15) !important;
+  color: var(--dark-positive) !important;
+}
+html.dark .text-emerald-700,
+html.dark .text-emerald-600,
+html.dark .dark\:text-emerald-400 {
+  color: var(--dark-positive) !important;
+}
+html.dark .bg-emerald-500 {
+  background-color: var(--dark-positive) !important;
+}
+
+html.dark .bg-edua-red-soft {
+  background-color: rgba(229, 115, 106, 0.15) !important;
+  color: var(--dark-negative) !important;
+}
+html.dark .text-edua-red,
+html.dark .dark\:text-red-400 {
+  color: var(--dark-negative) !important;
+}
+html.dark .bg-edua-red {
+  background-color: var(--dark-negative) !important;
+}
+
+html.dark .bg-amber-50 {
+  background-color: rgba(224, 164, 88, 0.15) !important;
+  color: var(--dark-warning) !important;
+}
+html.dark .text-amber-800,
+html.dark .text-amber-700 {
+  color: var(--dark-warning) !important;
+}
+
+/* Hapus garis aksen tajam di atas kartu → ganti glow lembut 12% */
+html.dark .border-t-emerald-500 {
+  border-top-width: 1px !important;
+  border-top-color: rgba(127, 184, 143, 0.25) !important;
+  background-image: linear-gradient(180deg, rgba(127, 184, 143, 0.12) 0%, transparent 55%) !important;
+}
+html.dark .border-t-edua-red {
+  border-top-width: 1px !important;
+  border-top-color: rgba(229, 115, 106, 0.25) !important;
+  background-image: linear-gradient(180deg, rgba(229, 115, 106, 0.12) 0%, transparent 55%) !important;
+}
+
+/* Form controls */
+html.dark input,
+html.dark select,
+html.dark textarea {
+  color: var(--dark-text) !important;
+  border-color: var(--dark-border) !important;
+}
+html.dark input:focus,
+html.dark select:focus,
+html.dark textarea:focus {
+  border-color: var(--dark-accent) !important;
+}
+
+/* Pastikan shadow gelap lembut */
+html.dark .shadow-sm,
+html.dark .shadow-md,
+html.dark .shadow-lg,
+html.dark .shadow-xl {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25) !important;
+}
+
+/* Badge logo EduA di mode Dark Warm agar bagian biru tetap tajam & kontras */
+html.dark .brand-header {
+  border-bottom-color: var(--dark-border) !important;
+}
+html.dark .brand-logo {
+  background-color: #f3e9dc;
+  padding: 5px;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+html.dark .brand-title-rest {
+  color: var(--dark-text) !important;
+}
+html.dark .brand-subtitle {
+  color: var(--dark-muted) !important;
+}
+
+/* Hilangkan kotak abu-abu / outline fokus saat grafik diklik */
+.recharts-wrapper,
+.recharts-wrapper:focus,
+.recharts-surface,
+.recharts-surface:focus {
+  outline: none !important;
+}
