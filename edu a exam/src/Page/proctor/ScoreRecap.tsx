@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { 
  Award, Download, RefreshCw, Search, 
- FileText, MoreVertical, Server, Clock, Users, Target, TrendingUp, CheckCircle2, Trash2
+ FileText, MoreVertical, Server, Clock, Users, Target, TrendingUp, CheckCircle2, Trash2, Send, MessageCircle, Loader2
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
@@ -22,6 +22,8 @@ export const ScoreRecap: React.FC = () => {
  const [predicateFilter, setPredicateFilter] = useState('Semua');
  const [loading, setLoading] = useState(true);
  const [activeMenuId, setActiveMenuId] = useState<number | null>(null);
+ const [sendingWaId, setSendingWaId] = useState<number | null>(null);
+ const [blastingWa, setBlastingWa] = useState(false);
 
  const fetchRecap = async () => {
  setLoading(true);
@@ -148,7 +150,7 @@ export const ScoreRecap: React.FC = () => {
  }, [filteredData]);
 
  
- const generateCertificate = (item: any) => {
+ const buildCertificateDoc = (item: any) => {
  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
  
  // Background
@@ -178,12 +180,13 @@ export const ScoreRecap: React.FC = () => {
  doc.setFontSize(36);
  doc.setTextColor(15, 23, 42);
  doc.setFont("times", "bolditalic");
- doc.text(item.nama_lengkap.toUpperCase(), 148.5, 90, { align: "center" });
+ doc.text(String(item.nama_lengkap || 'Peserta').toUpperCase(), 148.5, 90, { align: "center" });
 
- // NIM
+ // Participant Info
  doc.setFontSize(14);
  doc.setFont("helvetica", "normal");
- doc.text("Student ID (NIM): " + item.nomor_induk, 148.5, 105, { align: "center" });
+ const idLine = item.telepon ? `Phone: ${item.telepon} • ID: ${item.nomor_induk}` : `Participant ID: ${item.nomor_induk}`;
+ doc.text(idLine, 148.5, 105, { align: "center" });
 
  // Body
  doc.setFontSize(14);
@@ -192,12 +195,15 @@ export const ScoreRecap: React.FC = () => {
  doc.text("with the following scores:", 148.5, 135, { align: "center" });
 
  // Scores
- doc.setFontSize(14);
+ doc.setFontSize(13);
  doc.setFont("helvetica", "bold");
  doc.setTextColor(15, 23, 42);
- doc.text("Listening: " + item.skala_listening, 80, 155, { align: "center" });
- doc.text("Structure: " + item.skala_structure, 148.5, 155, { align: "center" });
- doc.text("Reading: " + item.skala_reading, 217, 155, { align: "center" });
+ const bL = Number(item.benar_listening || 0);
+ const bS = Number(item.benar_structure || 0);
+ const bR = Number(item.benar_reading || 0);
+ doc.text(`Listening: ${item.skala_listening} (${bL} Benar / ${50 - bL} Salah)`, 62, 155, { align: "center" });
+ doc.text(`Structure: ${item.skala_structure} (${bS} Benar / ${40 - bS} Salah)`, 148.5, 155, { align: "center" });
+ doc.text(`Reading: ${item.skala_reading} (${bR} Benar / ${50 - bR} Salah)`, 235, 155, { align: "center" });
 
  // Total Score
  doc.setFontSize(20);
@@ -209,7 +215,73 @@ export const ScoreRecap: React.FC = () => {
  doc.setTextColor(15, 23, 42);
  doc.text("CEFR Level: " + (item.level_cefr || '-'), 148.5, 187, { align: "center" });
 
- doc.save(`Certificate_TOEFL_${item.nomor_induk}.pdf`);
+ return doc;
+ };
+
+ const generateCertificate = (item: any) => {
+ const doc = buildCertificateDoc(item);
+ doc.save(`Certificate_TOEFL_${item.nama_lengkap || item.nomor_induk}.pdf`);
+ };
+
+ const buildCertCaption = (item: any) => {
+ const bL = Number(item.benar_listening || 0);
+ const bS = Number(item.benar_structure || 0);
+ const bR = Number(item.benar_reading || 0);
+ const totalB = bL + bS + bR;
+ return `Halo *${item.nama_lengkap}*, berikut sertifikat hasil ujian *EduA TOEFL* Anda:\n• Listening: *${item.skala_listening}* (Benar ${bL}/50 · Salah ${50 - bL})\n• Structure: *${item.skala_structure}* (Benar ${bS}/40 · Salah ${40 - bS})\n• Reading: *${item.skala_reading}* (Benar ${bR}/50 · Salah ${50 - bR})\n• Total Benar: *${totalB}/140* · Salah: *${140 - totalB}*\n• *Total Skor: ${item.total_skor_toefl}* (CEFR ${item.level_cefr || '-'})`;
+ };
+
+ const handleSendCertificateWa = async (item: any) => {
+ if (!item.telepon) {
+ alert(`Nomor WhatsApp untuk ${item.nama_lengkap} belum terisi.`);
+ return;
+ }
+ setSendingWaId(item.id);
+ try {
+ const doc = buildCertificateDoc(item);
+ const pdfBase64 = doc.output('datauristring');
+ const res = await api.post('/wa/send-certificate', {
+ phone: item.telepon,
+ nama_lengkap: item.nama_lengkap,
+ fileName: `Sertifikat_TOEFL_${String(item.nama_lengkap || item.nomor_induk).replace(/\s+/g, '_')}.pdf`,
+ pdfBase64,
+ caption: buildCertCaption(item),
+ });
+ alert(res.data?.message || `Sertifikat PDF berhasil dikirim ke WhatsApp ${item.nama_lengkap}!`);
+ } catch (err: any) {
+ alert(err.response?.data?.message || 'Gagal mengirim sertifikat via WhatsApp. Pastikan WA sudah terhubung di Data Peserta.');
+ } finally {
+ setSendingWaId(null);
+ }
+ };
+
+ const handleBlastCertificatesWa = async () => {
+ const targets = filteredData.filter((item) => Boolean(item.telepon));
+ if (targets.length === 0) {
+ alert('Tidak ada peserta dengan nomor WhatsApp pada daftar ini.');
+ return;
+ }
+ if (!window.confirm(`Kirim sertifikat PDF otomatis via WhatsApp ke ${targets.length} peserta?`)) return;
+
+ setBlastingWa(true);
+ try {
+ const items = targets.map((item) => {
+ const doc = buildCertificateDoc(item);
+ return {
+ phone: item.telepon,
+ nama_lengkap: item.nama_lengkap,
+ fileName: `Sertifikat_TOEFL_${String(item.nama_lengkap || item.nomor_induk).replace(/\s+/g, '_')}.pdf`,
+ pdfBase64: doc.output('datauristring'),
+ caption: buildCertCaption(item),
+ };
+ });
+ const res = await api.post('/wa/send-certificate', { items });
+ alert(res.data?.message || 'WA Blast Sertifikat PDF selesai.');
+ } catch (err: any) {
+ alert(err.response?.data?.message || 'Gagal mengirim WA Blast sertifikat. Pastikan WA sudah terhubung di Data Peserta.');
+ } finally {
+ setBlastingWa(false);
+ }
  };
 
  const handleExportExcel = () => {
@@ -266,7 +338,15 @@ export const ScoreRecap: React.FC = () => {
  <p className="text-slate-500 font-medium text-sm">Laporan skor hasil konversi resmi ETS (310–677), klasifikasi CEFR, dan ekspor data nilai.</p>
  </div>
  
- <div className="flex items-center gap-3 self-start md:self-auto">
+ <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
+ <button
+ onClick={handleBlastCertificatesWa}
+ disabled={blastingWa || filteredData.length === 0}
+ className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition-all shadow-sm hover:shadow-md cursor-pointer disabled:opacity-50 whitespace-nowrap"
+ >
+ {blastingWa ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+ <span>{blastingWa ? 'Mengirim Sertifikat...' : 'WA Blast Sertifikat PDF'}</span>
+ </button>
  <button onClick={handleExportExcel} disabled={filteredData.length === 0} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white/80 hover:bg-white text-slate-700 font-bold text-sm transition-all shadow-sm border border-white/70 hover:shadow-md cursor-pointer disabled:opacity-50 whitespace-nowrap">
  <Download className="w-4 h-4 text-blue-700" />
  <span>Ekspor Excel (.xlsx)</span>
@@ -397,23 +477,41 @@ export const ScoreRecap: React.FC = () => {
  </div>
  </td>
  <td className="p-4 border-y border-transparent group-hover:border-white/40">
+ {(() => {
+ const bL = Number(item.benar_listening || 0);
+ const bS = Number(item.benar_structure || 0);
+ const bR = Number(item.benar_reading || 0);
+ const sL = Math.max(0, 50 - bL);
+ const sS = Math.max(0, 40 - bS);
+ const sR = Math.max(0, 50 - bR);
+ const totalBenar = bL + bS + bR;
+ const totalSalah = Math.max(0, 140 - totalBenar);
+ return (
  <div className="flex flex-col gap-1.5 w-max">
- <div className="flex items-center justify-between gap-4 text-xs">
- <span className="text-slate-500 w-16">Listening</span>
- <span className="font-mono text-slate-400">{item.benar_listening}/50</span>
- <span className="font-bold text-slate-800 font-mono bg-white/60 px-1.5 py-0.5 rounded">S: {item.skala_listening}</span>
+ <div className="flex items-center justify-between gap-2.5 text-xs">
+ <span className="text-slate-600 font-semibold w-16">Listening</span>
+ <span className="font-mono text-[11px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded font-bold">B: {bL}</span>
+ <span className="font-mono text-[11px] bg-rose-50 text-rose-700 px-1.5 py-0.5 rounded font-bold">S: {sL}</span>
+ <span className="font-bold text-slate-800 font-mono bg-white/80 px-1.5 py-0.5 rounded border border-slate-200/60">Skor: {item.skala_listening}</span>
  </div>
- <div className="flex items-center justify-between gap-4 text-xs">
- <span className="text-slate-500 w-16">Structure</span>
- <span className="font-mono text-slate-400">{item.benar_structure}/40</span>
- <span className="font-bold text-slate-800 font-mono bg-white/60 px-1.5 py-0.5 rounded">S: {item.skala_structure}</span>
+ <div className="flex items-center justify-between gap-2.5 text-xs">
+ <span className="text-slate-600 font-semibold w-16">Structure</span>
+ <span className="font-mono text-[11px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded font-bold">B: {bS}</span>
+ <span className="font-mono text-[11px] bg-rose-50 text-rose-700 px-1.5 py-0.5 rounded font-bold">S: {sS}</span>
+ <span className="font-bold text-slate-800 font-mono bg-white/80 px-1.5 py-0.5 rounded border border-slate-200/60">Skor: {item.skala_structure}</span>
  </div>
- <div className="flex items-center justify-between gap-4 text-xs">
- <span className="text-slate-500 w-16">Reading</span>
- <span className="font-mono text-slate-400">{item.benar_reading}/50</span>
- <span className="font-bold text-slate-800 font-mono bg-white/60 px-1.5 py-0.5 rounded">S: {item.skala_reading}</span>
+ <div className="flex items-center justify-between gap-2.5 text-xs">
+ <span className="text-slate-600 font-semibold w-16">Reading</span>
+ <span className="font-mono text-[11px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded font-bold">B: {bR}</span>
+ <span className="font-mono text-[11px] bg-rose-50 text-rose-700 px-1.5 py-0.5 rounded font-bold">S: {sR}</span>
+ <span className="font-bold text-slate-800 font-mono bg-white/80 px-1.5 py-0.5 rounded border border-slate-200/60">Skor: {item.skala_reading}</span>
+ </div>
+ <div className="pt-1 border-t border-slate-200/70 text-[11px] font-bold text-slate-500">
+ Total: <span className="text-emerald-700">{totalBenar} Benar</span> · <span className="text-rose-700">{totalSalah} Salah</span> (140 Soal)
  </div>
  </div>
+ );
+ })()}
  </td>
  <td className="p-4 border-y border-transparent group-hover:border-white/40 text-center">
  <span className="font-mono text-xl font-black tracking-wider text-slate-800 bg-white/60 px-3 py-1.5 rounded-xl border border-white/50 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
@@ -426,12 +524,21 @@ export const ScoreRecap: React.FC = () => {
  Level {item.level_cefr}
  </span>
  <span className={`text-[10px] font-semibold ${isPassed ? 'text-blue-800' : 'text-slate-400'}`}>
- {isPassed ? 'Lulus Sidang Skripsi' : 'Belum Memenuhi Syarat'}
+ {isPassed ? 'Memenuhi Target (>= 500)' : 'Belum Memenuhi Target'}
  </span>
  </div>
  </td>
  <td className="p-4 rounded-r-2xl border-y border-r border-transparent group-hover:border-white/40 text-right">
- <div className="flex items-center justify-end gap-2 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
+ <div className="flex items-center justify-end gap-2">
+ <button
+ onClick={() => handleSendCertificateWa(item)}
+ disabled={sendingWaId === item.id}
+ className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+ title="Kirim Sertifikat PDF ke WhatsApp Peserta"
+ >
+ {sendingWaId === item.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MessageCircle className="w-3.5 h-3.5" />}
+ <span>Kirim WA</span>
+ </button>
  <button onClick={() => generateCertificate(item)} className="p-2 rounded-xl bg-white/60 text-slate-500 hover:text-blue-800 hover:bg-blue-50 transition-colors border border-white/40 cursor-pointer" title="Cetak PDF Sertifikat">
  <FileText className="w-4 h-4" />
  </button>

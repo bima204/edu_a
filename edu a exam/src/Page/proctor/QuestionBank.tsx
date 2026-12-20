@@ -123,6 +123,8 @@ export const QuestionBank: React.FC = () => {
   const libraryFileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const wordFileInputRef = React.useRef<HTMLInputElement>(null);
+  const [importingWord, setImportingWord] = useState(false);
 
   // Batch Selection & Deletion States
   const [selectedQIds, setSelectedQIds] = useState<number[]>([]);
@@ -388,6 +390,45 @@ export const QuestionBank: React.FC = () => {
     reader.readAsBinaryString(file);
   };
 
+  const handleDownloadWordTemplate = async () => {
+    try {
+      const res = await api.get('/questions/template-word', { responseType: 'blob' });
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', 'Template_Soal_EduA.docx');
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error(err);
+      alert('Gagal mengunduh template Word.');
+    }
+  };
+
+  const handleWordUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportingWord(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('default_section', String(selectedSection));
+      const res = await api.post('/questions/import-word', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      alert(res.data?.message || 'Soal dari Word berhasil diimport.');
+      fetchQuestions();
+    } catch (err: any) {
+      console.error(err);
+      alert(err.response?.data?.message || 'Gagal mengimport soal dari file Word (.docx).');
+    } finally {
+      setImportingWord(false);
+      if (wordFileInputRef.current) wordFileInputRef.current.value = '';
+    }
+  };
+
   
   const handleDeleteQuestion = async (id: number) => {
     if (!window.confirm('Yakin hapus soal ini?')) return;
@@ -527,6 +568,8 @@ export const QuestionBank: React.FC = () => {
     setPilihanC(q.pilihan_c || '');
     setPilihanD(q.pilihan_d || '');
     setJawabanBenar(q.jawaban_benar || 'A');
+    setUploadedAudioPath(q.berkas_audio || '');
+    fetchAudioLibrary();
     setCreateQModalOpen(true);
   };
 
@@ -569,6 +612,7 @@ export const QuestionBank: React.FC = () => {
         await api.put(`/questions/${editQId}`, {
           nomor_section: selectedSection,
           wacana_id: selectedSection === 3 ? activePassageId : null,
+          berkas_audio: uploadedAudioPath.trim() || null,
           pertanyaan,
           pilihan_a: pilihanA,
           pilihan_b: pilihanB,
@@ -580,7 +624,7 @@ export const QuestionBank: React.FC = () => {
         await api.post('/questions', {
         nomor_section: selectedSection,
         nama_bagian: selectedSection === 1 ? 'Part A' : undefined,
-        berkas_audio: uploadedAudioPath || undefined,
+        berkas_audio: uploadedAudioPath.trim() || undefined,
         wacana_id: selectedSection === 3 ? activePassageId : null,
         pertanyaan,
         pilihan_a: pilihanA,
@@ -857,9 +901,9 @@ export const QuestionBank: React.FC = () => {
               <div className="flex items-center gap-3 flex-wrap">
                 <button 
                   onClick={handleDownloadTemplate} 
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white/80 hover:bg-white text-slate-700 font-bold text-sm transition-all shadow-sm border border-white/70 hover:shadow-md cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-emerald-50/90 hover:bg-emerald-100 text-emerald-800 font-bold text-sm transition-all shadow-sm border border-emerald-200/80 hover:shadow-md cursor-pointer"
                 >
-                  <Download className="w-4 h-4 text-slate-500" />
+                  <Download className="w-4 h-4 text-emerald-700" />
                   <span>Template Excel</span>
                 </button>
 
@@ -873,17 +917,52 @@ export const QuestionBank: React.FC = () => {
 
                 <button 
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white/80 hover:bg-white text-slate-700 font-bold text-sm transition-all shadow-sm border border-white/70 hover:shadow-md cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition-all shadow-sm hover:shadow-md cursor-pointer"
                 >
-                  <Upload className="w-4 h-4 text-slate-500" />
-                  <span>Import Soal</span>
+                  <Upload className="w-4 h-4" />
+                  <span>Import Excel</span>
+                </button>
+
+                <button 
+                  onClick={handleDownloadWordTemplate}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-blue-50/90 hover:bg-blue-100 text-blue-800 font-bold text-sm transition-all shadow-sm border border-blue-200/80 hover:shadow-md cursor-pointer"
+                >
+                  <FileText className="w-4 h-4 text-blue-700" />
+                  <span>Template Word</span>
+                </button>
+
+                <input
+                  type="file"
+                  accept=".docx"
+                  className="hidden"
+                  ref={wordFileInputRef}
+                  onChange={handleWordUpload}
+                />
+
+                <button 
+                  disabled={importingWord}
+                  onClick={() => wordFileInputRef.current?.click()}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm transition-all shadow-sm hover:shadow-md cursor-pointer disabled:opacity-60"
+                >
+                  <Upload className="w-4 h-4" />
+                  <span>{importingWord ? 'Mengimport Word...' : 'Import Word (.docx)'}</span>
                 </button>
               </div>
 
               {/* Right Action Buttons */}
               <div className="flex items-center gap-3 flex-wrap">
                 <button 
-                  onClick={() => { setEditQId(null); setPertanyaan(""); setPilihanA(""); setPilihanB(""); setPilihanC(""); setPilihanD(""); setCreateQModalOpen(true); }} 
+                  onClick={() => {
+                    setEditQId(null);
+                    setPertanyaan("");
+                    setPilihanA("");
+                    setPilihanB("");
+                    setPilihanC("");
+                    setPilihanD("");
+                    setUploadedAudioPath("");
+                    fetchAudioLibrary();
+                    setCreateQModalOpen(true);
+                  }} 
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white/80 hover:bg-white text-slate-700 font-bold text-sm transition-all shadow-sm border border-white/70 hover:shadow-md cursor-pointer"
                 >
                   <Plus className="w-4 h-4 text-blue-700" />
@@ -991,7 +1070,36 @@ export const QuestionBank: React.FC = () => {
              <option value="C">Jawaban Benar: C</option>
              <option value="D">Jawaban Benar: D</option>
            </select>
-           <button type="submit" disabled={submitting} className="bg-blue-700 text-slate-800 p-3 rounded-xl font-bold mt-2 hover:bg-blue-800 cursor-pointer shadow-md">
+
+           {selectedSection === 1 && (
+             <div className="p-3.5 rounded-xl border border-blue-100 bg-blue-50/60 space-y-2">
+               <label className="text-xs font-bold text-blue-900 flex items-center gap-1.5">
+                 <Volume2 className="w-3.5 h-3.5 text-blue-700" />
+                 Hubungkan File Audio (Opsional)
+               </label>
+               <select
+                 value={audioLibraryFiles.some((f) => f.filename === uploadedAudioPath || f.url === uploadedAudioPath) ? uploadedAudioPath : ''}
+                 onChange={(e) => setUploadedAudioPath(e.target.value)}
+                 className="w-full p-2.5 border border-blue-200 rounded-xl text-xs font-semibold bg-white"
+               >
+                 <option value="">-- Pilih dari Media Library ({audioLibraryFiles.length} file) --</option>
+                 {audioLibraryFiles.map((f) => (
+                   <option key={f.filename} value={f.filename}>
+                     {f.filename}
+                   </option>
+                 ))}
+               </select>
+               <input
+                 type="text"
+                 placeholder="Atau ketik nama file audio (mis. question18.mp3)"
+                 value={uploadedAudioPath}
+                 onChange={(e) => setUploadedAudioPath(e.target.value)}
+                 className="w-full p-2.5 border border-blue-200 rounded-xl text-xs bg-white"
+               />
+             </div>
+           )}
+
+           <button type="submit" disabled={submitting} className="bg-blue-700 text-white p-3 rounded-xl font-bold mt-2 hover:bg-blue-800 cursor-pointer shadow-md">
               {submitting ? 'Menyimpan...' : 'Simpan Soal'}
            </button>
         </form>

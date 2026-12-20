@@ -3,77 +3,90 @@ import jwt from 'jsonwebtoken';
 import pool from '../database.js';
 import { readStoredSettings } from './systemController.js';
 import { getActiveSession, setActiveSession } from '../services/activeSessionManager.js';
+import { ensureEduaExamSchema } from '../services/participantToken.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'stbtoefl_jwt_secret_key_2026_secure';
 
+function normalizePhone(raw) {
+  return String(raw || '').replace(/[^0-9]/g, '');
+}
+
 /**
- * Login Mahasiswa Peserta Ujian (NIM + Token Ujian + Nama Lengkap)
+ * Login Peserta Ujian (Nama Lengkap + No. Telepon / Email + Token Unik Peserta / Sesi)
  */
 export async function loginStudent(req, res) {
   try {
-    const { nomor_induk, nama_lengkap, email, token_ujian } = req.body;
+    await ensureEduaExamSchema();
+    const { nomor_induk, nama_lengkap, email, telepon, kontak, token_ujian } = req.body;
+    const contactInput = String(kontak || telepon || email || nomor_induk || '').trim();
 
-    if (!nomor_induk || !nama_lengkap || !email || !token_ujian) {
+    if (!nama_lengkap || !contactInput || !token_ujian) {
       return res.status(400).json({
         error: 'Data Tidak Lengkap',
-        message: 'NIM, Nama Lengkap, Email, dan Token Ujian wajib diisi.'
+        message: 'Nama Lengkap, No. Telepon / Email, dan Token Ujian wajib diisi.'
       });
     }
 
-    // 1. Periksa ketersediaan dan status aktif token sesi ujian
-    const [sessions] = await pool.query(
-      `SELECT * FROM sesi_ujian WHERE UPPER(token) = UPPER(?) LIMIT 1`,
-      [token_ujian.trim()]
+    const tokenClean = String(token_ujian).trim().toUpperCase();
+
+    // 1. Cek Token Unik Pribadi Peserta (`pengguna.token_akses`) - tidak memakai token terpusat sesi
+    const [tokenUsers] = await pool.query(
+      `SELECT * FROM pengguna WHERE UPPER(token_akses) = ? AND peran = 'mahasiswa' LIMIT 1`,
+      [tokenClean]
     );
 
-    if (sessions.length === 0) {
+    if (tokenUsers.length === 0) {
       return res.status(404).json({
         error: 'Token Tidak Ditemukan',
-        message: 'Token ujian yang Anda masukkan tidak valid.'
+        message: 'Token pribadi yang Anda masukkan tidak valid. Periksa kembali token dari pesan WhatsApp admin.'
       });
     }
 
-    const session = sessions[0];
+    const student = tokenUsers[0];
+    const targetSesiId = student.sesi_id || 1;
+    const [sesRows] = await pool.query(`SELECT * FROM sesi_ujian WHERE id = ? LIMIT 1`, [targetSesiId]);
+    if (sesRows.length === 0) {
+      return res.status(404).json({
+        error: 'Sesi Tidak Ditemukan',
+        message: 'Sesi ujian untuk peserta ini tidak ditemukan.'
+      });
+    }
+    const session = sesRows[0];
+
     if (!session.status_aktif) {
       return res.status(403).json({
         error: 'Sesi Belum Aktif',
-        message: 'Sesi ujian belum diaktifkan oleh pengawas laboratorium.'
+        message: 'Sesi ujian belum diaktifkan oleh pengawas / admin EduA.'
       });
     }
-
-    // 2. Periksa apakah akun mahasiswa sudah didaftarkan oleh panitia di tabel `pengguna`
-    let [users] = await pool.query(
-      `SELECT * FROM pengguna WHERE nomor_induk = ? AND peran = 'mahasiswa' LIMIT 1`,
-      [nomor_induk.trim()]
-    );
-
-    if (users.length === 0) {
-      return res.status(401).json({
-        error: 'Peserta Tidak Terdaftar',
-        message: 'NIM Anda belum didaftarkan oleh panitia. Anda tidak diizinkan mengikuti ujian.'
-      });
-    }
-
-    const student = users[0];
 
     // Validasi kecocokan Nama Lengkap (case-insensitive)
     if (student.nama_lengkap.toLowerCase() !== nama_lengkap.trim().toLowerCase()) {
       return res.status(401).json({
         error: 'Data Tidak Cocok',
-        message: 'Nama Lengkap tidak sesuai dengan database panitia. Periksa kembali ejaan nama Anda.'
+        message: 'Nama Lengkap tidak sesuai dengan data pendaftar. Periksa kembali ejaan nama Anda.'
       });
     }
 
-    // Validasi kecocokan Email
-    if (student.email && student.email.toLowerCase() !== email.trim().toLowerCase()) {
+    // Validasi kecocokan Kontak (No. Telepon / Email / Nomor Peserta)
+    const inputLower = contactInput.toLowerCase();
+    const inputDigits = normalizePhone(contactInput);
+    const studentDigits = normalizePhone(student.telepon);
+    const contactMatches =
+      (student.email && student.email.toLowerCase() === inputLower) ||
+      (student.nomor_induk && student.nomor_induk.toLowerCase() === inputLower) ||
+      (inputDigits && studentDigits && (studentDigits === inputDigits || studentDigits.endsWith(inputDigits.replace(/^0+/, ''))));
+
+    if (!contactMatches) {
       return res.status(401).json({
         error: 'Data Tidak Cocok',
-        message: 'Email yang Anda masukkan tidak sesuai dengan database panitia.'
+        message: 'No. Telepon atau Email yang Anda masukkan tidak sesuai dengan data pendaftar.'
       });
     }
 
     const userId = student.id;
     const studentEmail = student.email;
+    const activeKey = student.nomor_induk || student.email || String(student.id);
 
     // 3. Penjaga Ujian Ganda: Periksa apakah mahasiswa sudah pernah menyelesaikan ujian pada sesi ini
     const [existingResults] = await pool.query(
@@ -92,7 +105,7 @@ export async function loginStudent(req, res) {
     // 4. Blokir Multi-Login: Cek apakah mahasiswa sedang aktif di komputer lain
     const settings = readStoredSettings();
     const clientIp = req.ip || req.connection?.remoteAddress || '127.0.0.1';
-    const existingSession = getActiveSession(nomor_induk.trim());
+    const existingSession = getActiveSession(activeKey);
 
     if (settings.blockMultiLogin && existingSession) {
       const isExpired = (Date.now() - existingSession.lastSeen) > 30 * 60 * 1000;
@@ -100,17 +113,20 @@ export async function loginStudent(req, res) {
         return res.status(403).json({
           error: 'Multi-Login Ditolak',
           code: 'MULTI_LOGIN_BLOCKED',
-          message: `NIM ${nomor_induk.trim()} terdeteksi sedang aktif di perangkat lain (${existingSession.ip || 'Komputer Lab'}). Multi-login diblokir demi integritas ujian. Minta pengawas untuk melakukan reset sesi jika Anda berpindah komputer.`
+          message: `Peserta ${student.nama_lengkap} terdeteksi sedang aktif di perangkat lain (${existingSession.ip || 'Perangkat Lain'}). Multi-login diblokir demi integritas ujian. Minta pengawas untuk melakukan reset sesi jika Anda berpindah komputer.`
         });
       }
     }
 
-    // 5. Generate JWT Token untuk Mahasiswa
+    // 5. Generate JWT Token untuk Peserta
     const payload = {
       id: userId,
-      nomor_induk: nomor_induk.trim(),
-      nama_lengkap: nama_lengkap.trim(),
+      nomor_induk: student.nomor_induk,
+      nama_lengkap: student.nama_lengkap,
       email: studentEmail,
+      telepon: student.telepon || null,
+      alamat: student.alamat || null,
+      token_akses: student.token_akses || null,
       peran: 'mahasiswa',
       sesi_id: session.id,
       nama_sesi: session.nama_sesi
@@ -119,7 +135,7 @@ export async function loginStudent(req, res) {
     const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '6h' });
 
     // Daftarkan sesi aktif mahasiswa
-    setActiveSession(nomor_induk.trim(), {
+    setActiveSession(activeKey, {
       studentId: userId,
       token,
       ip: clientIp,

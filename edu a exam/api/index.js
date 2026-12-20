@@ -14,8 +14,13 @@ import { verifyIntegrationApiKey } from './middleware/integrationApiKey.js';
 // Import Controller Logika Bisnis
 import { loginStudent, loginProctor } from './controllers/authController.js';
 import { getSessions, createSession, toggleSessionStatus, deleteSession, broadcastTokenEmail, getDashboardStats } from './controllers/sessionController.js';
-import { getQuestions, createQuestion, getPassages, createPassage, handleAudioUpload, getAudioFiles, deleteAudioFile, clearAllAudioFiles, generateTtsAudio, setMasterAudio, updateQuestion, deleteQuestion, batchDeleteQuestions, updatePassage, deletePassage } from './controllers/questionController.js';
+import { getQuestions, createQuestion, getPassages, createPassage, handleAudioUpload, getAudioFiles, deleteAudioFile, clearAllAudioFiles, generateTtsAudio, setMasterAudio, updateQuestion, deleteQuestion, batchDeleteQuestions, updatePassage, deletePassage, downloadWordTemplate, importQuestionsFromWord } from './controllers/questionController.js';
 import { prefetchQuestions, syncAnswers, submitExam } from './controllers/examController.js';
+import {
+  uploadProctoringSnapshot,
+  listProctoringSnapshots,
+  cleanupProctoringNow,
+} from './controllers/proctoringController.js';
 import { getStudentScore, getScoreRecap, deleteScoreRecord, getIntegrationResults } from './controllers/scoringController.js';
 import { 
   getSystemSettings, 
@@ -23,6 +28,7 @@ import {
   getPublicConfig, 
   pingSystem, 
   resetStudentSession, 
+  forceFinishStudentExam,
   getActiveSessionsController, 
   downloadSebConfigFile,
   backupDatabase,
@@ -32,6 +38,18 @@ import {
 } from './controllers/systemController.js';
 
 import pool from './database.js';
+import {
+  ensureEduaExamSchema,
+  generateUniqueParticipantToken,
+  generateParticipantCode,
+} from './services/participantToken.js';
+import {
+  getWaStatus,
+  connectWa,
+  disconnectWa,
+  sendWaBlast,
+  sendWaDocument,
+} from './services/whatsappService.js';
 
 dotenv.config({ path: path.resolve(process.cwd(), '../.env') });
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
@@ -66,6 +84,7 @@ app.delete('/api/sessions/:id', verifyProctorToken, deleteSession);
 app.post('/api/sessions/:id/broadcast-email', verifyProctorToken, broadcastTokenEmail);
 app.get('/api/users', verifyProctorToken, async (req, res) => {
   try {
+    await ensureEduaExamSchema();
     const { sesi_id } = req.query;
     let query = `
       SELECT p.*, COALESCE(s.nama_sesi, 'Sesi 1') as nama_sesi, s.token as sesi_token 
@@ -91,42 +110,98 @@ app.get('/api/users', verifyProctorToken, async (req, res) => {
 
 app.post('/api/users', verifyProctorToken, async (req, res) => {
   try {
-    const { nomor_induk, nama_lengkap, email, kata_sandi, sesi_id } = req.body;
-    await pool.query(
-      `INSERT INTO pengguna (nomor_induk, nama_lengkap, email, kata_sandi, peran, sesi_id) VALUES (?, ?, ?, ?, 'mahasiswa', ?)`,
-      [nomor_induk, nama_lengkap, email, kata_sandi || '123456', sesi_id ? parseInt(sesi_id, 10) : null]
+    await ensureEduaExamSchema();
+    const { nomor_induk, nama_lengkap, email, telepon, alamat, kata_sandi, sesi_id } = req.body;
+    if (!nama_lengkap || (!telepon && !email)) {
+      return res.status(400).json({ message: 'Nama lengkap dan No. Telepon (atau Email) wajib diisi.' });
+    }
+    const finalKode = (nomor_induk && String(nomor_induk).trim()) || generateParticipantCode();
+    const finalEmail = (email && String(email).trim()) || `${finalKode.toLowerCase()}@edua.local`;
+    const tokenAkses = await generateUniqueParticipantToken();
+    const [ins] = await pool.query(
+      `INSERT INTO pengguna (nomor_induk, nama_lengkap, email, telepon, alamat, token_akses, kata_sandi, peran, sesi_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'mahasiswa', ?)`,
+      [
+        finalKode,
+        String(nama_lengkap).trim(),
+        finalEmail,
+        telepon ? String(telepon).trim() : null,
+        alamat ? String(alamat).trim() : null,
+        tokenAkses,
+        kata_sandi || '123456',
+        sesi_id ? parseInt(sesi_id, 10) : null,
+      ]
     );
-    res.json({ message: 'Peserta berhasil ditambahkan' });
+    res.json({ message: 'Peserta berhasil ditambahkan', id: ins.insertId, token_akses: tokenAkses });
   } catch (err) { res.status(500).json({ message: err.message }); }
 });
 
 app.put('/api/users/:id', verifyProctorToken, async (req, res) => {
   try {
-    const { nomor_induk, nama_lengkap, email, sesi_id } = req.body;
+    await ensureEduaExamSchema();
+    const { nomor_induk, nama_lengkap, email, telepon, alamat, sesi_id } = req.body;
     await pool.query(
-      `UPDATE pengguna SET nomor_induk = ?, nama_lengkap = ?, email = ?, sesi_id = ? WHERE id = ? AND peran = 'mahasiswa'`,
-      [nomor_induk, nama_lengkap, email, sesi_id ? parseInt(sesi_id, 10) : null, req.params.id]
+      `UPDATE pengguna
+       SET nomor_induk = COALESCE(NULLIF(?, ''), nomor_induk),
+           nama_lengkap = ?,
+           email = COALESCE(NULLIF(?, ''), email),
+           telepon = ?,
+           alamat = ?,
+           sesi_id = ?
+       WHERE id = ? AND peran = 'mahasiswa'`,
+      [
+        nomor_induk ? String(nomor_induk).trim() : '',
+        String(nama_lengkap || '').trim(),
+        email ? String(email).trim() : '',
+        telepon ? String(telepon).trim() : null,
+        alamat ? String(alamat).trim() : null,
+        sesi_id ? parseInt(sesi_id, 10) : null,
+        req.params.id,
+      ]
     );
     res.json({ message: 'Data peserta berhasil diperbarui' });
   } catch (err) { res.status(500).json({ message: err.message }); }
 });
 
+app.post('/api/users/:id/regenerate-token', verifyProctorToken, async (req, res) => {
+  try {
+    await ensureEduaExamSchema();
+    const newToken = await generateUniqueParticipantToken();
+    await pool.query(
+      `UPDATE pengguna SET token_akses = ? WHERE id = ? AND peran = 'mahasiswa'`,
+      [newToken, req.params.id]
+    );
+    res.json({ message: 'Token peserta diperbarui', token_akses: newToken });
+  } catch (err) { res.status(500).json({ message: err.message }); }
+});
+
 app.post('/api/users/import', verifyProctorToken, async (req, res) => {
   try {
+    await ensureEduaExamSchema();
     const { users, sesi_id } = req.body;
     let count = 0;
     const defaultSesi = sesi_id ? parseInt(sesi_id, 10) : null;
     for (const u of users) {
       try {
+        const nama = String(u.name || u.nama_lengkap || '').trim();
+        if (!nama) continue;
         const rowSesi = u.sesi_id ? parseInt(u.sesi_id, 10) : defaultSesi;
+        const kode = String(u.nim || u.nomor_induk || '').trim() || generateParticipantCode();
+        const emailVal = String(u.email || '').trim() || `${kode.toLowerCase()}@edua.local`;
+        const phoneVal = u.telepon || u.phone ? String(u.telepon || u.phone).trim() : null;
+        const addrVal = u.alamat || u.address ? String(u.alamat || u.address).trim() : null;
+        const tok = await generateUniqueParticipantToken();
         await pool.query(
-          `INSERT INTO pengguna (nomor_induk, nama_lengkap, email, kata_sandi, peran, sesi_id) 
-           VALUES (?, ?, ?, ?, 'mahasiswa', ?) 
+          `INSERT INTO pengguna (nomor_induk, nama_lengkap, email, telepon, alamat, token_akses, kata_sandi, peran, sesi_id) 
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'mahasiswa', ?) 
            ON DUPLICATE KEY UPDATE 
              nama_lengkap = VALUES(nama_lengkap), 
              email = VALUES(email),
+             telepon = COALESCE(VALUES(telepon), telepon),
+             alamat = COALESCE(VALUES(alamat), alamat),
+             token_akses = COALESCE(token_akses, VALUES(token_akses)),
              sesi_id = IFNULL(VALUES(sesi_id), sesi_id)`,
-          [u.nim, u.name, u.email, '123456', rowSesi]
+          [kode, nama, emailVal, phoneVal, addrVal, tok, '123456', rowSesi]
         );
         count++;
       } catch (e) { /* ignore single row errors */ }
@@ -161,6 +236,8 @@ app.delete('/api/questions/audio', verifyProctorToken, clearAllAudioFiles);
 app.delete('/api/questions/audio/:filename', verifyProctorToken, deleteAudioFile);
 app.post('/api/questions/tts', verifyProctorToken, generateTtsAudio);
 app.put('/api/questions/master-audio', verifyProctorToken, setMasterAudio);
+app.get('/api/questions/template-word', verifyProctorToken, downloadWordTemplate);
+app.post('/api/questions/import-word', verifyProctorToken, importQuestionsFromWord);
 
 app.post('/api/questions/import', verifyProctorToken, async (req, res) => {
   try {
@@ -198,6 +275,9 @@ app.post('/api/questions/import', verifyProctorToken, async (req, res) => {
 app.get('/api/exam/prefetch', verifySebHeader, verifyStudentToken, prefetchQuestions);
 app.post('/api/exam/sync-answers', verifySebHeader, verifyStudentToken, syncAnswers);
 app.post('/api/exam/submit', verifySebHeader, verifyStudentToken, submitExam);
+app.post('/api/exam/proctoring-snapshot', verifyStudentToken, uploadProctoringSnapshot);
+app.get('/api/proctoring/snapshots', verifyProctorToken, listProctoringSnapshots);
+app.post('/api/proctoring/cleanup', verifyProctorToken, cleanupProctoringNow);
 
 // ============================================================
 // 5. ROUTE HASIL & REKAPITULASI SKOR
@@ -234,25 +314,32 @@ app.post('/api/integration/participants', verifyIntegrationApiKey, async (req, r
   let skipped = 0;
 
   try {
+    await ensureEduaExamSchema();
     for (const p of list) {
-      const nomorInduk = String(p.nomor_induk || p.nis || '').trim();
+      const nomorInduk = String(p.nomor_induk || p.nis || '').trim() || generateParticipantCode();
       const namaLengkap = String(p.nama_lengkap || '').trim();
       const email = String(p.email || `${nomorInduk.toLowerCase()}@edua.local`).trim();
+      const telepon = p.telepon ? String(p.telepon).trim() : null;
+      const alamat = p.alamat ? String(p.alamat).trim() : null;
       const kataSandi = String(p.kata_sandi || '123456').trim();
 
-      if (!nomorInduk || !namaLengkap) {
+      if (!namaLengkap) {
         skipped += 1;
         continue;
       }
 
+      const tokenAkses = await generateUniqueParticipantToken();
       await pool.query(
-        `INSERT INTO pengguna (nomor_induk, nama_lengkap, email, kata_sandi, peran, sesi_id)
-         VALUES (?, ?, ?, ?, 'mahasiswa', ?)
+        `INSERT INTO pengguna (nomor_induk, nama_lengkap, email, telepon, alamat, token_akses, kata_sandi, peran, sesi_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'mahasiswa', ?)
          ON DUPLICATE KEY UPDATE
            nama_lengkap = VALUES(nama_lengkap),
            email = VALUES(email),
+           telepon = COALESCE(VALUES(telepon), telepon),
+           alamat = COALESCE(VALUES(alamat), alamat),
+           token_akses = COALESCE(token_akses, VALUES(token_akses)),
            sesi_id = COALESCE(VALUES(sesi_id), sesi_id)`,
-        [nomorInduk, namaLengkap, email, kataSandi, targetSesiId]
+        [nomorInduk, namaLengkap, email, telepon, alamat, tokenAkses, kataSandi, targetSesiId]
       );
       synced += 1;
     }
@@ -276,12 +363,128 @@ app.post('/api/system/settings', verifyProctorToken, saveSystemSettings);
 app.get('/api/system/public-config', getPublicConfig);
 app.get('/api/system/ping', pingSystem);
 app.post('/api/system/reset-session', verifyProctorToken, resetStudentSession);
+app.post('/api/system/force-finish', verifyProctorToken, forceFinishStudentExam);
 app.get('/api/system/active-sessions', verifyProctorToken, getActiveSessionsController);
 app.get('/api/system/download-seb-config', verifyProctorToken, downloadSebConfigFile);
 app.get('/api/system/backup-db', verifyProctorToken, backupDatabase);
 app.get('/api/system/integration', verifyProctorToken, getIntegrationConfig);
 app.post('/api/system/integration', verifyProctorToken, saveIntegrationConfig);
 app.post('/api/system/integration/generate-key', verifyProctorToken, generateIntegrationApiKey);
+
+// ============================================================
+// 6b. ROUTE WHATSAPP GATEWAY & BLAST (Baileys)
+// ============================================================
+app.get('/api/wa/status', verifyProctorToken, (_req, res) => {
+  return res.json(getWaStatus());
+});
+
+app.post('/api/wa/connect', verifyProctorToken, async (req, res) => {
+  try {
+    const status = await connectWa({ phoneNumber: req.body?.phoneNumber || '' });
+    return res.json(status);
+  } catch (err) {
+    return res.status(500).json({ message: err.message || 'Gagal menghubungkan WhatsApp.' });
+  }
+});
+
+app.post('/api/wa/disconnect', verifyProctorToken, async (_req, res) => {
+  try {
+    const status = await disconnectWa();
+    return res.json(status);
+  } catch (err) {
+    return res.status(500).json({ message: err.message || 'Gagal memutuskan WhatsApp.' });
+  }
+});
+
+app.post('/api/wa/blast', verifyProctorToken, async (req, res) => {
+  try {
+    await ensureEduaExamSchema();
+    const { participantIds, sesi_id, examUrl, customNote } = req.body || {};
+    let query = `
+      SELECT p.id, p.nama_lengkap, p.telepon, p.email, p.token_akses,
+             COALESCE(s.nama_sesi, 'Sesi 1') AS nama_sesi
+      FROM pengguna p
+      LEFT JOIN sesi_ujian s ON s.id = p.sesi_id
+      WHERE p.peran = 'mahasiswa'
+    `;
+    const params = [];
+
+    if (Array.isArray(participantIds) && participantIds.length > 0) {
+      query += ' AND p.id IN (?)';
+      params.push(participantIds.map((x) => Number(x)));
+    } else if (sesi_id && sesi_id !== 'all') {
+      const sId = parseInt(sesi_id, 10);
+      if (sId === 1) {
+        query += ' AND (p.sesi_id = 1 OR p.sesi_id IS NULL)';
+      } else {
+        query += ' AND p.sesi_id = ?';
+        params.push(sId);
+      }
+    }
+
+    const [rows] = await pool.query(query, params);
+    if (rows.length === 0) {
+      return res.status(400).json({ message: 'Tidak ada peserta yang ditemukan untuk dikirim WA.' });
+    }
+
+    const targetUrl = examUrl || `${req.protocol}://${req.get('host')}`;
+    const report = await sendWaBlast(rows, targetUrl, customNote || '');
+    return res.json({
+      ...report,
+      message: `WA Blast selesai: ${report.sent} terkirim, ${report.failed} gagal.`,
+    });
+  } catch (err) {
+    return res.status(400).json({ message: err.message || 'Gagal mengirim WA Blast.' });
+  }
+});
+
+app.post('/api/wa/send-certificate', verifyProctorToken, async (req, res) => {
+  try {
+    const items = Array.isArray(req.body?.items)
+      ? req.body.items
+      : req.body?.phone && req.body?.pdfBase64
+      ? [req.body]
+      : [];
+
+    if (items.length === 0) {
+      return res.status(400).json({ message: 'Data sertifikat atau nomor WA peserta tidak valid.' });
+    }
+
+    let sent = 0;
+    let failed = 0;
+    const results = [];
+
+    for (const item of items) {
+      try {
+        const cleanB64 = String(item.pdfBase64 || '').replace(/^data:application\/pdf[^,]*,/i, '');
+        const buffer = Buffer.from(cleanB64, 'base64');
+        await sendWaDocument(
+          item.phone,
+          buffer,
+          item.fileName || 'Sertifikat_TOEFL_EduA.pdf',
+          item.caption || ''
+        );
+        sent += 1;
+        results.push({ nama: item.nama_lengkap, status: 'sent' });
+      } catch (err) {
+        failed += 1;
+        results.push({ nama: item.nama_lengkap, status: 'failed', reason: err.message });
+      }
+      if (items.length > 1) {
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    }
+
+    return res.json({
+      sent,
+      failed,
+      results,
+      message: `Pengiriman sertifikat PDF selesai: ${sent} terkirim, ${failed} gagal.`,
+    });
+  } catch (err) {
+    return res.status(400).json({ message: err.message || 'Gagal mengirim sertifikat via WhatsApp.' });
+  }
+});
 
 // Health Check
 app.get('/api/health', (req, res) => {

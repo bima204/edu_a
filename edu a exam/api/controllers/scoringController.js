@@ -133,7 +133,7 @@ export async function getScoreRecap(req, res) {
   try {
     const { sesi_id } = req.query;
     let query = `
-      SELECT h.*, p.nomor_induk, p.nama_lengkap, p.email,
+      SELECT h.*, p.nomor_induk, p.nama_lengkap, p.email, p.telepon,
              COALESCE(s.nama_sesi, 'Sesi 1') as nama_sesi,
              COALESCE(h.sesi_id, p.sesi_id, 1) as sesi_id
       FROM hasil_ujian h
@@ -198,7 +198,7 @@ export async function getIntegrationResults(req, res) {
   try {
     const { sesi_id } = req.query;
     let query = `
-      SELECT h.*, p.nomor_induk, p.nama_lengkap, p.email,
+      SELECT h.*, p.nomor_induk, p.nama_lengkap, p.email, p.telepon,
              COALESCE(s.nama_sesi, 'Sesi 1') AS nama_sesi,
              COALESCE(h.sesi_id, p.sesi_id, 1) AS sesi_id
       FROM hasil_ujian h

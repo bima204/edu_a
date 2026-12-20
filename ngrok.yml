@@ -2,13 +2,13 @@ version: "2"
 tunnels:
   edua-management:
     proto: http
-    addr: 5173
+    addr: 127.0.0.1:5173
     host_header: rewrite
   edua-exam:
     proto: http
-    addr: 5174
+    addr: 127.0.0.1:5174
     host_header: rewrite
   edua-landing:
     proto: http
-    addr: 5175
+    addr: 127.0.0.1:5175
     host_header: rewrite

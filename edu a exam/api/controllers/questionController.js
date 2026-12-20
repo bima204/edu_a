@@ -4,6 +4,8 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import gTTS from 'gtts';
+import mammoth from 'mammoth';
+import { Document, Packer, Paragraph, TextRun, HeadingLevel } from 'docx';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -515,4 +517,266 @@ export async function deletePassage(req, res) {
   } catch (error) {
     return res.status(500).json({ error: 'Server Error', message: error.message });
   }
+}
+
+export const uploadWordMiddleware = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 20 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (/\.docx$/i.test(file.originalname) || file.mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+      cb(null, true);
+    } else {
+      cb(new Error('Hanya file Microsoft Word (.docx) yang diperbolehkan.'));
+    }
+  },
+}).single('file');
+
+export async function downloadWordTemplate(_req, res) {
+  try {
+    const lines = [
+      { text: 'TEMPLATE IMPORT SOAL EDUA EXAM (.DOCX)', heading: HeadingLevel.HEADING_1 },
+      { text: 'Panduan Singkat: Gunakan tag [SECTION: 1/2/3], nomor soal (1., 2., ...), opsi A. B. C. D., dan KUNCI: A/B/C/D.' },
+      { text: '' },
+      { text: '[SECTION: 1]' },
+      { text: '[AUDIO: question1.mp3]' },
+      { text: '1. What does the woman imply about the library?' },
+      { text: 'A. It is closed on Sundays.' },
+      { text: 'B. It has a new digital catalog.' },
+      { text: 'C. It is too noisy for studying.' },
+      { text: 'D. She rarely visits it.' },
+      { text: 'KUNCI: B' },
+      { text: '' },
+      { text: '[SECTION: 2]' },
+      { text: '2. Neither the students nor the teacher ____ ready for the trip.' },
+      { text: 'A. are' },
+      { text: 'B. were' },
+      { text: 'C. is' },
+      { text: 'D. have been' },
+      { text: 'KUNCI: C' },
+      { text: '' },
+      { text: '[SECTION: 3]' },
+      { text: '[WACANA_JUDUL: Renewable Energy Adoption]' },
+      { text: '[WACANA_ISI: Solar and wind power have become significantly cheaper over the past decade due to rapid advances in battery storage and manufacturing scale.]' },
+      { text: '3. According to the passage, why have solar and wind power become cheaper?' },
+      { text: 'A. Government bans on fossil fuels' },
+      { text: 'B. Advances in battery storage and manufacturing scale' },
+      { text: 'C. Decreased electricity demand' },
+      { text: 'D. Higher oil taxes' },
+      { text: 'KUNCI: B' },
+    ];
+
+    const doc = new Document({
+      sections: [
+        {
+          properties: {},
+          children: lines.map((item) =>
+            new Paragraph({
+              heading: item.heading,
+              children: [new TextRun({ text: item.text, size: item.heading ? 28 : 22 })],
+            })
+          ),
+        },
+      ],
+    });
+
+    const buffer = await Packer.toBuffer(doc);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.setHeader('Content-Disposition', 'attachment; filename="Template_Soal_EduA.docx"');
+    return res.send(buffer);
+  } catch (error) {
+    console.error('[WORD TEMPLATE ERROR]', error);
+    return res.status(500).json({ message: 'Gagal membuat template Word.' });
+  }
+}
+
+function parseWordQuestionsText(rawText, defaultSection = 1) {
+  const lines = String(rawText || '')
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+
+  let currentSection = Number(defaultSection) || 1;
+  let currentAudio = null;
+  let currentWacanaJudul = 'Wacana Import Word';
+  let currentWacanaIsi = '';
+  let readingWacana = false;
+
+  const parsed = [];
+  let q = null;
+
+  const flushQuestion = () => {
+    if (q && q.pertanyaan && q.a && q.b && q.c && q.d) {
+      parsed.push({
+        section: q.section,
+        audio: q.audio,
+        wacana_judul: q.wacana_judul,
+        wacana_teks: q.wacana_teks,
+        pertanyaan: q.pertanyaan,
+        a: q.a,
+        b: q.b,
+        c: q.c,
+        d: q.d,
+        jawaban: q.jawaban || 'A',
+      });
+    }
+    q = null;
+  };
+
+  for (const line of lines) {
+    const secMatch = line.match(/^\[SECTION\s*:\s*([123])\]$/i);
+    if (secMatch) {
+      flushQuestion();
+      readingWacana = false;
+      currentSection = parseInt(secMatch[1], 10);
+      if (currentSection !== 3) currentWacanaIsi = '';
+      if (currentSection !== 1) currentAudio = null;
+      continue;
+    }
+
+    const audMatch = line.match(/^\[AUDIO\s*:\s*(.+?)\]$/i);
+    if (audMatch) {
+      readingWacana = false;
+      const val = audMatch[1].trim();
+      currentAudio = val === '-' || val.toLowerCase() === 'none' ? null : val;
+      continue;
+    }
+
+    const judulMatch = line.match(/^\[WACANA_JUDUL\s*:\s*(.+?)\]$/i);
+    if (judulMatch) {
+      readingWacana = false;
+      currentWacanaJudul = judulMatch[1].trim();
+      continue;
+    }
+
+    const isiMatch = line.match(/^\[WACANA_ISI\s*:\s*(.+)$/i);
+    if (isiMatch) {
+      let content = isiMatch[1].trim();
+      if (content.endsWith(']')) {
+        content = content.slice(0, -1).trim();
+        readingWacana = false;
+      } else {
+        readingWacana = true;
+      }
+      currentWacanaIsi = content;
+      continue;
+    }
+
+    const qMatch = line.match(/^(\d{1,3})[.)]\s+(.+)$/);
+    if (qMatch) {
+      flushQuestion();
+      readingWacana = false;
+      q = {
+        section: currentSection,
+        audio: currentSection === 1 ? currentAudio : null,
+        wacana_judul: currentSection === 3 && currentWacanaIsi ? currentWacanaJudul : null,
+        wacana_teks: currentSection === 3 && currentWacanaIsi ? currentWacanaIsi : null,
+        pertanyaan: qMatch[2].trim(),
+        a: '',
+        b: '',
+        c: '',
+        d: '',
+        jawaban: 'A',
+      };
+      continue;
+    }
+
+    if (readingWacana) {
+      if (line.endsWith(']')) {
+        currentWacanaIsi += `\n${line.slice(0, -1).trim()}`;
+        readingWacana = false;
+      } else {
+        currentWacanaIsi += `\n${line}`;
+      }
+      continue;
+    }
+
+    if (!q) continue;
+
+    const optMatch = line.match(/^([A-D])[.)]\s+(.+)$/i);
+    if (optMatch) {
+      const key = optMatch[1].toLowerCase();
+      q[key] = optMatch[2].trim();
+      continue;
+    }
+
+    const ansMatch = line.match(/^(?:KUNCI|JAWABAN|ANSWER)\s*:\s*([A-D])$/i);
+    if (ansMatch) {
+      q.jawaban = ansMatch[1].toUpperCase();
+      continue;
+    }
+
+    // Continuation line for question text before option A
+    if (!q.a) {
+      q.pertanyaan += ` ${line}`;
+    }
+  }
+  flushQuestion();
+  return parsed;
+}
+
+export async function importQuestionsFromWord(req, res) {
+  uploadWordMiddleware(req, res, async (err) => {
+    if (err) {
+      return res.status(400).json({ message: err.message });
+    }
+    if (!req.file) {
+      return res.status(400).json({ message: 'File Word (.docx) wajib diunggah.' });
+    }
+
+    try {
+      const defaultSection = parseInt(req.body?.default_section || '1', 10) || 1;
+      const { value: rawText } = await mammoth.extractRawText({ buffer: req.file.buffer });
+      const parsed = parseWordQuestionsText(rawText, defaultSection);
+
+      if (parsed.length === 0) {
+        return res.status(400).json({
+          message: 'Tidak ada soal valid yang ditemukan di file Word. Pastikan format memakai nomor (1.), opsi (A.-D.), dan KUNCI: A.',
+        });
+      }
+
+      let imported = 0;
+      for (const item of parsed) {
+        let wacanaId = null;
+        if (item.wacana_teks) {
+          const [existing] = await pool.query('SELECT id FROM wacana_reading WHERE isi_wacana = ? LIMIT 1', [item.wacana_teks.trim()]);
+          if (existing.length > 0) {
+            wacanaId = existing[0].id;
+          } else {
+            const [insW] = await pool.query(
+              'INSERT INTO wacana_reading (judul, isi_wacana) VALUES (?, ?)',
+              [item.wacana_judul || 'Wacana Import Word', item.wacana_teks.trim()]
+            );
+            wacanaId = insW.insertId;
+          }
+        }
+
+        await pool.query(
+          `INSERT INTO bank_soal (nomor_section, nama_bagian, berkas_audio, wacana_id, pertanyaan, pilihan_a, pilihan_b, pilihan_c, pilihan_d, jawaban_benar)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            item.section,
+            item.section === 1 ? 'Part A' : null,
+            item.audio || null,
+            wacanaId,
+            item.pertanyaan,
+            item.a,
+            item.b,
+            item.c,
+            item.d,
+            item.jawaban,
+          ]
+        );
+        imported += 1;
+      }
+
+      return res.json({
+        imported,
+        message: `${imported} soal berhasil diimport dari file Word (.docx)!`,
+      });
+    } catch (error) {
+      console.error('[WORD IMPORT ERROR]', error);
+      return res.status(500).json({ message: 'Gagal memproses file Word (.docx).' });
+    }
+  });
 }

@@ -57,7 +57,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   : 'bg-blue-500/10 text-blue-300 border-blue-500/20'
               }`}
             >
-              SEB Secured
+              Online Proctored
             </span>
           </h1>
           {subtitle && <p className={`text-xs ${isEmerald ? 'text-blue-100' : isLight ? 'text-slate-500' : 'text-slate-400'}`}>{subtitle}</p>}

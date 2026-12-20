@@ -163,7 +163,9 @@ export const ExamInstructions: React.FC = () => {
               <ul className="space-y-4">
                 <li className="flex gap-3">
                   <div className="w-1.5 h-1.5 rounded-full bg-slate-300 mt-1.5 shrink-0"></div>
-                  <p className="text-sm text-slate-600 leading-relaxed">{t('ruleSebLocked')}</p>
+                  <p className="text-sm text-slate-600 leading-relaxed">
+                    Ujian diawasi oleh sistem EduA Online Proctoring (Kamera, Room Scan, dan deteksi pindah tab). Percobaan keluar dari halaman ujian akan dicatat sebagai pelanggaran.
+                  </p>
                 </li>
                 <li className="flex gap-3">
                   <div className="w-1.5 h-1.5 rounded-full bg-slate-300 mt-1.5 shrink-0"></div>

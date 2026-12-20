@@ -4,6 +4,8 @@ import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { removeActiveSession, getAllActiveSessions } from '../services/activeSessionManager.js';
+import { calculateAndStoreScore } from './scoringController.js';
+import { pushExamResultToManagement } from '../services/managementSync.js';
 import pool from '../database.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -197,17 +199,97 @@ export async function pingSystem(req, res) {
 // POST /api/system/reset-session (Reset sesi mahasiswa yang terblokir multi-login)
 export async function resetStudentSession(req, res) {
   try {
-    const { nomorInduk } = req.body;
-    if (!nomorInduk) {
-      return res.status(400).json({ error: 'NIM wajib diisi' });
+    const { userId, nomorInduk, email, all, resetAnswers } = req.body || {};
+
+    if (all) {
+      const active = getAllActiveSessions();
+      let count = 0;
+      for (const s of active) {
+        if (removeActiveSession(s.nomorInduk)) count += 1;
+      }
+      return res.json({
+        success: true,
+        message: `${count} sesi login aktif berhasil direset.`,
+      });
     }
-    const removed = removeActiveSession(nomorInduk);
+
+    let resolvedUserId = userId ? Number(userId) : null;
+    let removed = false;
+    const keys = new Set();
+    if (nomorInduk) keys.add(String(nomorInduk).trim());
+    if (email) keys.add(String(email).trim());
+
+    if (resolvedUserId || nomorInduk || email) {
+      const [rows] = await pool.query(
+        'SELECT id, nomor_induk, email FROM pengguna WHERE id = ? OR nomor_induk = ? OR email = ? LIMIT 1',
+        [resolvedUserId || 0, nomorInduk || '__none__', email || '__none__']
+      );
+      if (rows[0]) {
+        resolvedUserId = rows[0].id;
+        if (rows[0].nomor_induk) keys.add(String(rows[0].nomor_induk).trim());
+        if (rows[0].email) keys.add(String(rows[0].email).trim());
+        keys.add(String(rows[0].id));
+      }
+    }
+
+    if (keys.size === 0) {
+      return res.status(400).json({ error: 'Data peserta wajib diisi' });
+    }
+
+    for (const k of keys) {
+      if (removeActiveSession(k)) removed = true;
+    }
+
+    if (resetAnswers && resolvedUserId) {
+      await pool.query('DELETE FROM jawaban_mahasiswa WHERE pengguna_id = ?', [resolvedUserId]);
+      await pool.query('DELETE FROM hasil_ujian WHERE pengguna_id = ?', [resolvedUserId]);
+      return res.json({
+        success: true,
+        message: 'Sesi login dan progres jawaban peserta berhasil direset. Peserta dapat memulai ujian dari awal.',
+      });
+    }
+
     return res.json({
       success: true,
-      message: removed ? `Sesi peserta ${nomorInduk} berhasil di-reset.` : `Tidak ditemukan sesi aktif untuk NIM ${nomorInduk}.`
+      message: removed
+        ? 'Sesi login peserta berhasil direset. Peserta kini dapat login kembali.'
+        : 'Tidak terdapat sesi login aktif untuk peserta ini. Peserta dapat langsung melakukan login.',
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });
+  }
+}
+
+// POST /api/system/force-finish (Selesaikan ujian peserta yang terputus dan hitung skornya)
+export async function forceFinishStudentExam(req, res) {
+  try {
+    const { userId, nomorInduk, sesiId } = req.body || {};
+    const [rows] = await pool.query(
+      'SELECT id, nomor_induk, email, sesi_id, nama_lengkap FROM pengguna WHERE id = ? OR nomor_induk = ? LIMIT 1',
+      [userId ? Number(userId) : 0, nomorInduk || '__none__']
+    );
+    const student = rows[0];
+    if (!student) {
+      return res.status(404).json({ message: 'Data peserta tidak ditemukan.' });
+    }
+
+    const targetSesiId = sesiId ? Number(sesiId) : (student.sesi_id || 1);
+    const result = await calculateAndStoreScore(student.id, targetSesiId);
+
+    if (student.nomor_induk) removeActiveSession(student.nomor_induk);
+    if (student.email) removeActiveSession(student.email);
+    removeActiveSession(String(student.id));
+
+    pushExamResultToManagement(result).catch(() => {});
+
+    return res.json({
+      success: true,
+      result,
+      message: `Ujian ${student.nama_lengkap} berhasil diselesaikan (Skor TOEFL: ${result.total_skor_toefl}) dan masuk ke Laporan & Skor.`,
+    });
+  } catch (err) {
+    console.error('[FORCE FINISH ERROR]', err);
+    return res.status(500).json({ message: err.message || 'Gagal menghitung skor peserta.' });
   }
 }
 

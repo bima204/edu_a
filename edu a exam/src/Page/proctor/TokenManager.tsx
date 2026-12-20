@@ -187,13 +187,12 @@ export const TokenManager: React.FC = () => {
  <h2 className="text-xl font-bold text-slate-800">{activeSession.nama_sesi}</h2>
  </div>
  
- <div className="flex items-center gap-4">
- <div className="bg-white/60 border border-white/50 px-6 py-3 rounded-2xl flex items-center gap-4">
- <span className="font-mono text-3xl font-black tracking-[0.2em] text-slate-800">{activeSession.token}</span>
- <div className="flex flex-col gap-1 border-l border-white/50 pl-4">
- <button onClick={() => handleCopyToken(activeSession.token)} className="text-slate-400 hover:text-blue-800 transition-colors cursor-pointer" title="Salin Token">
- <Copy className="w-4 h-4" />
- </button>
+ <div className="flex flex-wrap items-center gap-4">
+ <div className="bg-white/60 border border-white/50 px-5 py-3 rounded-2xl flex items-center gap-3">
+ <KeyRound className="w-5 h-5 text-indigo-700 shrink-0" />
+ <div>
+ <div className="text-xs font-extrabold text-slate-800">Token Acak Unik Per Peserta</div>
+ <div className="text-[11px] text-slate-500">Setiap peserta memiliki token berbeda yang dikirim via WhatsApp</div>
  </div>
  </div>
  <div onClick={() => handleToggleStatus(activeSession.id, Boolean(activeSession.status_aktif))} className="flex items-center gap-2 cursor-pointer group">
@@ -304,14 +303,19 @@ export const TokenManager: React.FC = () => {
  <td className="py-4 px-3">
  <div className="flex flex-col">
  <span className="font-bold text-slate-800">{p.nama_lengkap}</span>
- <span className="font-mono text-xs text-slate-400">{p.nomor_induk}</span>
+ <span className="text-xs text-slate-400">{p.telepon || p.email}</span>
  </div>
  </td>
  <td className="py-4 px-3 text-slate-500">{p.email}</td>
  <td className="py-4 px-3 text-center">
- <span className="font-mono text-xs font-bold bg-white/60 text-slate-700 px-2 py-1 rounded-md border border-white/50">
- {activeSession ? activeSession.token : 'Belum Ada Sesi'}
- </span>
+ <button
+ type="button"
+ onClick={() => handleCopyToken(p.token_akses || '')}
+ className="font-mono text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 px-2.5 py-1 rounded-md border border-indigo-200 cursor-pointer"
+ title="Klik untuk salin token pribadi"
+ >
+ {p.token_akses || '-'}
+ </button>
  </td>
  <td className="py-4 px-3 text-center">
  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">

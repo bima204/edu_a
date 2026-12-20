@@ -3,7 +3,7 @@
   "serverPort": 5001,
   "offlineMode": false,
   "sebEnabled": false,
-  "blockMultiLogin": false,
+  "blockMultiLogin": true,
   "sebQuitPassword": "stimik123",
   "audioAutoPlay": true,
   "strictOnePlay": true,

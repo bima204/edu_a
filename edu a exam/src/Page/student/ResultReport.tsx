@@ -89,7 +89,7 @@ export const ResultReport: React.FC = () => {
               {(result?.nama_lengkap || studentInfo?.nama_lengkap || 'Peserta Ujian').toUpperCase()}
             </h1>
             <p className="text-sm font-semibold text-slate-500 mb-6">
-              NIM: {result?.nomor_induk || studentInfo?.nomor_induk || '-'} • Sesi: {result?.nama_sesi || 'TOEFL ITP CBT'}
+              {studentInfo?.telepon ? `No. HP: ${studentInfo.telepon}` : `ID Peserta: ${result?.nomor_induk || studentInfo?.nomor_induk || '-'}`} • {result?.nama_sesi || 'EduA Exam'}
             </p>
 
             {/* Notification / Announcement Card */}
@@ -106,7 +106,7 @@ export const ResultReport: React.FC = () => {
                     Anda telah menyelesaikan seluruh rangkaian tugas dan butir soal ujian dengan baik. Seluruh lembar jawaban Anda telah tersimpan secara aman di sistem.
                   </p>
                   <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mt-2 font-medium">
-                    Hasil dan rekapitulasi nilai akan diverifikasi terlebih dahulu oleh <span className="font-semibold text-slate-800">Dosen Pengampu / Pengawas Ujian</span>. Nilai resmi akan dikirim dan diumumkan pada jadwal pengumuman berikutnya.
+                    Hasil dan rekapitulasi nilai akan diverifikasi terlebih dahulu oleh <span className="font-semibold text-slate-800">Tutor / Pengawas EduA Indonesia</span>. Nilai resmi akan dikirim dan diumumkan pada jadwal pengumuman berikutnya.
                   </p>
                 </div>
               </div>

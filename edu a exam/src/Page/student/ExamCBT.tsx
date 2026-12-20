@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bookmark, ChevronLeft, ChevronRight, Grid, Send, AlertCircle, Check, Loader2, LayoutGrid } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Bookmark, ChevronLeft, ChevronRight, Grid, Send, AlertCircle, Check, Loader2, LayoutGrid, X } from 'lucide-react';
 import { db, type QuestionItem, type PassageItem, type UserAnswerItem } from '../../services/db';
 import { startAutoSync, stopAutoSync, flushSyncQueue } from '../../services/syncQueue';
 import { StrictAudioPlayer } from '../../components/exam/StrictAudioPlayer';
@@ -9,6 +10,12 @@ import { SectionTimer } from '../../components/exam/SectionTimer';
 import { SectionBreakModal } from './SectionBreakModal';
 import api from '../../services/api';
 import { useLanguage } from '../../services/languageContext';
+import {
+  captureScreenStreamCompressed,
+  captureVideoFrameCompressed,
+  detectSuspiciousObjects,
+  stopActiveScreenStream,
+} from '../../services/proctoringCapture';
 
 export const ExamCBT: React.FC = () => {
   const navigate = useNavigate();
@@ -28,6 +35,104 @@ export const ExamCBT: React.FC = () => {
   const [violationCount, setViolationCount] = useState<number>(0);
   const [violationModalOpen, setViolationModalOpen] = useState<boolean>(false);
   const MAX_VIOLATIONS = 3;
+  const lastViolationAtRef = React.useRef<number>(0);
+  const proctorVideoRef = React.useRef<HTMLVideoElement | null>(null);
+  const proctorStreamRef = React.useRef<MediaStream | null>(null);
+  const [cameraBlockedError, setCameraBlockedError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (sessionStorage.getItem('edua_room_scan_ok') !== '1') {
+      navigate('/student/room-scan', { replace: true });
+    }
+  }, [navigate]);
+
+  const getSectionLabel = useCallback((sec: number) => {
+    if (sec === 1) return 'Listening';
+    if (sec === 2) return 'Structure';
+    return 'Reading';
+  }, []);
+
+  const sendPeriodicSnapshot = useCallback(async (kind: 'webcam' | 'anomaly', customNote?: string) => {
+    const secLabel = getSectionLabel(activeSection);
+    const qLabel = `Soal #${currentIndex + 1}`;
+    const defaultNote = `Saat mengerjakan ${secLabel} (${qLabel})`;
+    try {
+      if (proctorVideoRef.current) {
+        const img = captureVideoFrameCompressed(proctorVideoRef.current, 360, 0.35);
+        if (img) {
+          const ai = await detectSuspiciousObjects(proctorVideoRef.current, { flagNoPerson: true });
+          const isAnom = kind === 'anomaly' || ai.suspicious.length > 0;
+          await api.post('/exam/proctoring-snapshot', {
+            image_data: img,
+            jenis: kind,
+            detected_objects: ai.suspicious,
+            is_anomaly: isAnom,
+            catatan: customNote
+              ? customNote
+              : ai.suspicious.length > 0
+              ? `${secLabel} (${qLabel}) — Terdeteksi: ${ai.suspicious.join(', ')}`
+              : defaultNote,
+          });
+        }
+      }
+
+      const screenImg = await captureScreenStreamCompressed(480, 0.35);
+      if (screenImg) {
+        await api.post('/exam/proctoring-snapshot', {
+          image_data: screenImg,
+          jenis: kind === 'anomaly' ? 'anomaly' : 'screen',
+          is_anomaly: kind === 'anomaly',
+          catatan: customNote || `Layar saat mengerjakan ${secLabel} (${qLabel})`,
+        });
+      }
+    } catch {
+      // Non-blocking: never interrupt exam flow
+    }
+  }, [activeSection, currentIndex, getSectionLabel]);
+
+  useEffect(() => {
+    let active = true;
+    async function initProctorCam() {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setCameraBlockedError('Perangkat atau browser ini tidak mendukung akses kamera pengawasan.');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
+          audio: false,
+        });
+        if (!active) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        setCameraBlockedError(null);
+        proctorStreamRef.current = stream;
+        if (proctorVideoRef.current) {
+          proctorVideoRef.current.srcObject = stream;
+          await proctorVideoRef.current.play().catch(() => {});
+        }
+      } catch {
+        setCameraBlockedError('Izin kamera ditolak atau kamera tidak ditemukan. Ujian tidak dapat dilanjutkan tanpa kamera aktif.');
+      }
+    }
+    initProctorCam();
+
+    const interval = setInterval(() => {
+      if (countdown === null && !isSubmitting) {
+        sendPeriodicSnapshot('webcam');
+      }
+    }, 75000);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+      if (proctorStreamRef.current) {
+        proctorStreamRef.current.getTracks().forEach((t) => t.stop());
+      }
+      stopActiveScreenStream();
+    };
+  }, [countdown, isSubmitting, sendPeriodicSnapshot]);
   
   // Track audio play state per-question in Section 1 (Strict 1x Play yang persisten)
   const [playedAudioMap, setPlayedAudioMap] = useState<Record<number, boolean>>(() => {
@@ -156,9 +261,13 @@ export const ExamCBT: React.FC = () => {
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
 
-    // Anti-Cheating: Deteksi berpindah tab / jendela aplikasi lain
+    // Anti-Cheating: Deteksi berpindah tab / jendela aplikasi lain (dengan cooldown 2 detik agar blur + visibilitychange tidak dobel)
     const handleWindowBlur = () => {
       if (countdown === null && !isSubmitting) {
+        const now = Date.now();
+        if (now - lastViolationAtRef.current < 2000) return;
+        lastViolationAtRef.current = now;
+        sendPeriodicSnapshot('anomaly', 'Peserta berpindah tab / keluar jendela ujian');
         setViolationCount((prev) => {
           const next = prev + 1;
           setViolationModalOpen(true);
@@ -244,6 +353,7 @@ export const ExamCBT: React.FC = () => {
     }
 
     if (activeSection === 1 || activeSection === 2) {
+      sendPeriodicSnapshot('webcam', `Diambil setelah selesai ${getSectionLabel(activeSection)}`);
       setBreakModalOpen(true);
     } else {
       handleFinalSubmit();
@@ -260,6 +370,7 @@ export const ExamCBT: React.FC = () => {
     setIsSubmitting(true);
 
     try {
+      await sendPeriodicSnapshot('webcam', `Diambil setelah selesai ${getSectionLabel(activeSection)}`);
       await flushSyncQueue();
       const res = await api.post('/exam/submit');
       localStorage.removeItem('stbtoefl_played_audios');
@@ -278,6 +389,10 @@ export const ExamCBT: React.FC = () => {
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
+        const now = Date.now();
+        if (now - lastViolationAtRef.current < 2000) return;
+        lastViolationAtRef.current = now;
+        sendPeriodicSnapshot('anomaly', 'Peserta berpindah tab / meminimalkan browser');
         setViolationCount((prev) => {
           const next = prev + 1;
           setViolationModalOpen(true);
@@ -376,6 +491,30 @@ export const ExamCBT: React.FC = () => {
 
   return (
     <div className={`min-h-screen flex flex-col font-sans selection:bg-[#1E3A8A] selection:text-white transition-colors duration-200 ${pageThemeClass}`}>
+      <video ref={proctorVideoRef} playsInline muted className="hidden" />
+      {cameraBlockedError && (
+        <div className="fixed inset-0 z-[120] bg-slate-900/85 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 text-slate-800 shadow-2xl space-y-4">
+            <div className="flex items-center gap-2 text-rose-700 font-extrabold text-lg">
+              <AlertCircle className="w-6 h-6 shrink-0" />
+              <span>Kamera Wajib Aktif</span>
+            </div>
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{cameraBlockedError}</p>
+            <div className="rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-900 space-y-1">
+              <div className="font-bold">Langkah yang harus dilakukan:</div>
+              <p>1. Izinkan akses kamera (Allow) di pengaturan browser lalu muat ulang halaman.</p>
+              <p>2. Jika perangkat tidak berkamera, gunakan HP/laptop lain dan hubungi <strong>Admin untuk Reset Sesi Login</strong>.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/student/room-scan')}
+              className="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-bold cursor-pointer"
+            >
+              Kembali ke Verifikasi Kamera
+            </button>
+          </div>
+        </div>
+      )}
       {/* Header EduA Exam Royal Blue */}
       <header className="sticky top-0 z-40 bg-gradient-to-r from-[#1a3a8f] to-[#244db8] text-white px-6 py-3.5 flex flex-col md:flex-row items-center justify-between shadow-md shadow-blue-950/20 gap-4">
         <div className="flex items-center gap-3">
@@ -385,7 +524,7 @@ export const ExamCBT: React.FC = () => {
           <div className="flex items-center gap-2">
             <span className="text-xl font-bold tracking-wide">EduA Exam</span>
             <span className="text-[10px] uppercase font-semibold px-2 py-0.5 rounded bg-white/15 border border-white/30 tracking-wider">
-              SEB LOCKED
+              ONLINE PROCTORED
             </span>
             {examUiSettings.offlineMode && (
               <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded border border-blue-200/50 bg-blue-950/50 tracking-wider text-blue-100">
@@ -413,22 +552,20 @@ export const ExamCBT: React.FC = () => {
         </div>
 
         <div className="text-right flex items-center gap-3">
-          {!examUiSettings.showQuestionGrid && (
-            <button
-              type="button"
-              onClick={() => setManualGridOpen(!manualGridOpen)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold border border-blue-400/50 transition-all cursor-pointer shadow-xs"
-              title="Buka / Tutup Palet Nomor Soal"
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              <span>{manualGridOpen ? 'Tutup Palet' : 'Palet Soal'}</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setManualGridOpen(!manualGridOpen)}
+            className={`${examUiSettings.showQuestionGrid ? 'lg:hidden' : ''} flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold border border-blue-400/50 transition-all cursor-pointer shadow-xs`}
+            title="Buka / Tutup Palet Nomor Soal"
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span>{manualGridOpen ? 'Tutup Soal' : `Nomor Soal (${answeredCount}/${totalQCount})`}</span>
+          </button>
 
           <div className="hidden md:block">
             <p className="text-sm font-bold">{studentInfo?.nama_lengkap || 'Peserta'}</p>
             <p className="text-[11px] text-blue-100">
-              NIM: {studentInfo?.nomor_induk || '21010042'} • Ruang Lab Utama
+              {studentInfo?.telepon || studentInfo?.email || 'Peserta Online'} • Online Exam
             </p>
           </div>
         </div>
@@ -536,12 +673,99 @@ export const ExamCBT: React.FC = () => {
           )}
         </main>
 
-        {/* Right Sidebar (Dikontrol oleh Pengaturan showQuestionGrid & compactView) */}
+        {/* Mobile Toggleable Slide-Over Drawer (dengan animasi tipis) */}
+        <AnimatePresence>
+          {manualGridOpen && (
+            <>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                onClick={() => setManualGridOpen(false)}
+                className="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs lg:hidden"
+              />
+              <motion.aside
+                initial={{ x: '100%', opacity: 0.8 }}
+                animate={{ x: 0, opacity: 1 }}
+                exit={{ x: '100%', opacity: 0.8 }}
+                transition={{ duration: 0.22, ease: 'easeOut' }}
+                className={`fixed top-0 right-0 bottom-0 z-50 w-[86vw] max-w-[360px] overflow-y-auto rounded-l-2xl shadow-2xl border p-5 flex flex-col justify-between lg:hidden ${sidebarThemeClass}`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className={`text-base font-bold ${sidebarTitleClass}`}>{t('questionNumberTitle')}</h2>
+                    <button
+                      type="button"
+                      onClick={() => setManualGridOpen(false)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                      aria-label="Tutup Nomor Soal"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                  <p className={`text-xs mb-4 ${sidebarSubClass}`}>{getSectionName(activeSection)} ({totalQCount} {t('soalText')})</p>
+
+                  <div className={`flex rounded-lg mb-5 text-sm p-3 border ${summaryThemeClass}`}>
+                    <div className="flex-1 text-center font-bold border-r border-current/20">{answeredCount} {t('finishedCount')}</div>
+                    <div className="flex-1 text-center font-medium opacity-80">{totalQCount - answeredCount} {t('emptyCount')}</div>
+                  </div>
+
+                  <div className="grid grid-cols-5 gap-2 mb-6 max-h-[60vh] overflow-y-auto p-1">
+                    {questions.map((q, index) => {
+                      const ans = userAnswersMap[q.id];
+                      const isAnswered = Boolean(ans && ans.jawaban_dipilih);
+                      const isFlagged = Boolean(ans && ans.is_flagged);
+                      const isCurrent = index === currentIndex;
+
+                      let btnClass = theme === 'dark'
+                        ? 'bg-[#0F172A] border border-slate-700 text-slate-300 hover:border-slate-500'
+                        : theme === 'warm'
+                        ? 'bg-[#FDFBF7] border border-[#E5DACD] text-[#5D4037] hover:border-[#8D5B4C]'
+                        : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-400';
+
+                      if (isFlagged) {
+                        btnClass = 'bg-amber-500 text-white font-bold border-amber-500 shadow-xs';
+                      } else if (isAnswered) {
+                        btnClass = 'bg-blue-700 text-white font-bold border-blue-700 shadow-xs';
+                      }
+
+                      if (isCurrent && !isAnswered && !isFlagged) {
+                        btnClass = theme === 'dark'
+                          ? 'bg-[#0F172A] border-2 border-blue-400 text-blue-400 font-bold shadow-xs'
+                          : theme === 'warm'
+                          ? 'bg-[#FAF7F0] border-2 border-[#8D5B4C] text-[#8D5B4C] font-bold shadow-xs'
+                          : 'bg-white border-2 border-blue-700 text-blue-800 font-bold shadow-xs';
+                      } else if (isCurrent) {
+                        btnClass += ' ring-2 ring-offset-2 ring-blue-700 font-black';
+                      }
+
+                      return (
+                        <button
+                          key={q.id}
+                          onClick={() => {
+                            handleNavigateToQuestion(index);
+                            setManualGridOpen(false);
+                          }}
+                          className={`h-10 rounded-lg text-xs font-semibold transition-all flex items-center justify-center text-center select-none leading-none cursor-pointer ${btnClass}`}
+                        >
+                          {index + 1}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </motion.aside>
+            </>
+          )}
+        </AnimatePresence>
+
+        {/* Right Sidebar (Desktop sticky sidebar) */}
         {(examUiSettings.showQuestionGrid || manualGridOpen) && (
-          <aside className={`w-full lg:w-[340px] xl:w-[380px] 2xl:w-[420px] shrink-0 border shadow-xs rounded-xl lg:rounded-2xl p-5 lg:p-6 flex flex-col justify-between h-fit lg:sticky lg:top-[90px] transition-all ${sidebarThemeClass}`}>
+          <aside className={`hidden lg:flex lg:w-[340px] xl:w-[380px] 2xl:w-[420px] rounded-2xl shadow-xs shrink-0 border p-6 flex-col justify-between h-fit sticky top-[90px] transition-all ${sidebarThemeClass}`}>
             <div>
-              <h2 className={`text-base sm:text-lg font-bold ${sidebarTitleClass}`}>{t('questionNumberTitle')}</h2>
-              <p className={`text-xs sm:text-sm mb-4 ${sidebarSubClass}`}>{getSectionName(activeSection)} ({totalQCount} {t('soalText')})</p>
+              <h2 className={`text-lg font-bold ${sidebarTitleClass}`}>{t('questionNumberTitle')}</h2>
+              <p className={`text-sm mb-4 ${sidebarSubClass}`}>{getSectionName(activeSection)} ({totalQCount} {t('soalText')})</p>
               
               <div className={`flex rounded-lg mb-5 text-sm p-3 border ${summaryThemeClass}`}>
                  <div className="flex-1 text-center font-bold border-r border-current/20">{answeredCount} {t('finishedCount')}</div>
@@ -580,7 +804,10 @@ export const ExamCBT: React.FC = () => {
                 return (
                   <button
                     key={q.id}
-                    onClick={() => handleNavigateToQuestion(index)}
+                    onClick={() => {
+                      handleNavigateToQuestion(index);
+                      setManualGridOpen(false);
+                    }}
                     className={`h-10 sm:h-11 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center text-center select-none leading-none cursor-pointer ${btnClass}`}
                   >
                     <span className="flex items-center justify-center text-center leading-none select-none">

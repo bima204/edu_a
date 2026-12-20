@@ -76,13 +76,13 @@ export const AudioCheck: React.FC = () => {
       <StudentHeader subtitle="Audio Setup" />
 
       {/* Main Container */}
-      <main className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-4xl bg-[#FFFFFF] border border-[#E2E8F0] rounded-[2rem] p-12 shadow-sm flex flex-col gap-12">
+      <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
+        <div className="w-full max-w-4xl bg-[#FFFFFF] border border-[#E2E8F0] rounded-3xl sm:rounded-[2rem] p-5 sm:p-10 md:p-12 shadow-sm flex flex-col gap-7 sm:gap-10">
           
           {/* Title & Subtitle */}
-          <div className="text-center space-y-3">
-            <h2 className="text-3xl md:text-4xl font-bold tracking-tight text-[#0F172A]">{t('audioCheckTitle')}</h2>
-            <p className="text-base text-slate-500 font-medium">{t('audioCheckDesc')}</p>
+          <div className="text-center space-y-2 sm:space-y-3">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-[#0F172A]">{t('audioCheckTitle')}</h2>
+            <p className="text-sm sm:text-base text-slate-500 font-medium">{t('audioCheckDesc')}</p>
           </div>
 
           {/* Minimalist Audio Player */}
@@ -99,17 +99,17 @@ export const AudioCheck: React.FC = () => {
               className="hidden" 
             />
             
-            <div className="flex items-center gap-6 w-full max-w-lg bg-[#F8FAFC] p-4 pr-6 rounded-full border border-[#E2E8F0]">
+            <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-5 w-full max-w-lg bg-[#F8FAFC] p-4 rounded-2xl sm:rounded-full border border-[#E2E8F0]">
               <button 
                 onClick={togglePlay}
-                className="flex items-center justify-center gap-2 bg-blue-700 hover:bg-blue-800 text-white px-6 py-3 rounded-full font-bold text-sm transition-colors shadow-sm cursor-pointer w-64"
+                className="flex items-center justify-center gap-2 bg-blue-700 hover:bg-blue-800 text-white px-5 py-3 rounded-full font-bold text-sm transition-colors shadow-sm cursor-pointer w-full sm:w-auto shrink-0"
               >
                 {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
                 <span>{t('playAudioBtn')}</span>
               </button>
 
               {/* Waveform / Equalizer Animation */}
-              <div className="flex-1 flex items-center justify-center gap-1 h-8 opacity-60">
+              <div className="flex-1 flex items-center justify-center gap-1 h-7 opacity-60">
                 {[...Array(12)].map((_, i) => (
                   <div 
                     key={i} 
@@ -123,14 +123,14 @@ export const AudioCheck: React.FC = () => {
               </div>
 
               {/* Volume Slider */}
-              <div className="flex items-center gap-3 pl-4 border-l border-slate-200">
-                <Volume2 className="w-4 h-4 text-slate-400" />
+              <div className="flex items-center justify-center gap-2.5 w-full sm:w-auto pt-3 sm:pt-0 border-t sm:border-t-0 sm:border-l border-slate-200 sm:pl-4">
+                <Volume2 className="w-4 h-4 text-slate-400 shrink-0" />
                 <input 
                   type="range" 
                   min="0" max="1" step="0.1" 
                   value={volume}
                   onChange={(e) => setVolume(parseFloat(e.target.value))}
-                  className="w-20 h-1 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-700"
+                  className="w-32 sm:w-20 h-1 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-700"
                 />
               </div>
             </div>
@@ -152,11 +152,11 @@ export const AudioCheck: React.FC = () => {
 
             <div className="flex items-center justify-center gap-4">
               <button 
-                onClick={() => navigate('/student/instructions')}
+                onClick={() => navigate('/student/room-scan')}
                 disabled={!audioTested}
                 className="px-8 py-3.5 rounded-full bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer shadow-sm shadow-blue-700/20"
               >
-                {t('nextQuestionBtn') ? 'Lanjut ke Petunjuk Ujian' : 'Lanjut ke Petunjuk Ujian'}
+                Lanjut ke Scan Ruangan
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

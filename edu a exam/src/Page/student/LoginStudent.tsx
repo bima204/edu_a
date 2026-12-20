@@ -3,8 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   User,
   Key,
-  Mail,
-  Hash,
+  Phone,
   ArrowRight,
   AlertCircle,
   CheckCircle2,
@@ -24,9 +23,8 @@ const FEATURE_PILLS = [
 export const LoginStudent: React.FC = () => {
   const navigate = useNavigate();
   const { t } = useLanguage();
-  const [nomorInduk, setNomorInduk] = useState('');
   const [namaLengkap, setNamaLengkap] = useState('');
-  const [email, setEmail] = useState('');
+  const [kontak, setKontak] = useState('');
   const [tokenUjian, setTokenUjian] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -36,6 +34,7 @@ export const LoginStudent: React.FC = () => {
       localStorage.removeItem('student_token');
       localStorage.removeItem('student_info');
       localStorage.removeItem('student_result');
+      sessionStorage.removeItem('edua_room_scan_ok');
 
       try {
         await db.userAnswers.clear();
@@ -56,9 +55,8 @@ export const LoginStudent: React.FC = () => {
 
     try {
       const response = await api.post('/auth/login-student', {
-        nomor_induk: nomorInduk.trim(),
         nama_lengkap: namaLengkap.trim(),
-        email: email.trim() || undefined,
+        kontak: kontak.trim(),
         token_ujian: tokenUjian.trim(),
       });
 
@@ -70,7 +68,7 @@ export const LoginStudent: React.FC = () => {
       try {
         const sysRes = await api.get('/system/public-config');
         if (sysRes.data?.requireAudioCheck === false) {
-          navigate('/student/instructions');
+          navigate('/student/room-scan');
           return;
         }
       } catch (e) {
@@ -112,7 +110,7 @@ export const LoginStudent: React.FC = () => {
 
   return (
     <div
-      className="relative flex min-h-screen w-full items-center overflow-hidden"
+      className="relative flex min-h-screen w-full items-start lg:items-center overflow-x-hidden"
       style={{
         background:
           'linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 48%, #FFF1F2 100%)',
@@ -121,29 +119,29 @@ export const LoginStudent: React.FC = () => {
       {/* Gelombang bersih bernuansa biru & merah EduA */}
       <EduAWaveFooter />
 
-      {/* Container lebih lebar & dua kolom sejajar vertikal */}
-      <div className="relative z-10 mx-auto grid w-full max-w-7xl items-center gap-12 px-6 py-12 lg:grid-cols-12 lg:gap-16 lg:px-14">
+      {/* Container lebih lebar & responsif mobile-first */}
+      <div className="relative z-10 mx-auto grid w-full max-w-7xl items-center gap-6 px-4 py-6 sm:px-6 sm:py-10 lg:grid-cols-12 lg:gap-16 lg:px-14 lg:py-12">
         {/* Sisi Kiri — Branding & Ringkasan Fitur */}
-        <div className="flex flex-col items-start lg:col-span-7">
+        <div className="flex flex-col items-center text-center lg:items-start lg:text-left lg:col-span-7">
           <img
             src="/logo-edua.png"
             alt="EduA Indonesia"
             onError={(e) => {
               e.currentTarget.style.display = 'none';
             }}
-            className="-ml-5 h-52 w-auto object-contain mix-blend-multiply sm:-ml-7 sm:h-60"
+            className="h-24 w-auto object-contain mix-blend-multiply sm:h-32 lg:-ml-7 lg:h-60"
           />
 
-          <div className="-mt-6 space-y-2.5 sm:-mt-8">
-            <div className="text-sm font-extrabold uppercase tracking-[0.22em] text-[#1D3587]">
+          <div className="mt-1 space-y-1 lg:-mt-8 lg:space-y-2.5">
+            <div className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.22em] text-[#1D3587]">
               EduA Exam System
             </div>
-            <h1 className="max-w-xl text-2xl font-bold leading-snug text-slate-800 sm:text-3xl">
-              Platform Ujian Berbasis Komputer Terpadu
+            <h1 className="max-w-xl text-lg font-bold leading-snug text-slate-800 sm:text-2xl lg:text-3xl">
+              Platform Ujian Online Terpadu
             </h1>
           </div>
 
-          <div className="mt-7 flex flex-col items-start gap-2.5">
+          <div className="mt-7 hidden lg:flex flex-col items-start gap-2.5">
             {FEATURE_PILLS.map((label) => (
               <div
                 key={label}
@@ -156,7 +154,7 @@ export const LoginStudent: React.FC = () => {
           </div>
         </div>
 
-        {/* Sisi Kanan — Kartu Login */}
+        {/* Sisi Kanan — Kartu Login (langsung terlihat di HP tanpa scroll jauh) */}
         <div className="relative w-full lg:col-span-5">
           <div
             aria-hidden="true"
@@ -166,13 +164,13 @@ export const LoginStudent: React.FC = () => {
                 'radial-gradient(circle at 20% 20%, rgba(29, 53, 135, 0.18), transparent 60%), radial-gradient(circle at 80% 85%, rgba(228, 26, 44, 0.12), transparent 60%)',
             }}
           />
-          <div className="rounded-2xl border border-slate-200/70 bg-white p-8 shadow-2xl shadow-blue-950/10 sm:p-10">
+          <div className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-xl shadow-blue-950/10 sm:p-8 lg:p-10">
             <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">
               Masuk ke <span className="text-[#E41A2C]">Edu</span>
               <span className="text-[#1D3587]">A</span> Exam
             </h2>
             <p className="mt-1.5 text-sm text-slate-600">
-              Masukkan identitas dan token sesi untuk memulai ujian.
+              Masukkan nama lengkap, no. telepon/email, dan token pribadi dari WhatsApp.
             </p>
 
             {error && (
@@ -185,23 +183,6 @@ export const LoginStudent: React.FC = () => {
             <form onSubmit={handleSubmit} className="mt-6 space-y-4">
               <div>
                 <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-                  Nomor Peserta / NIM
-                </label>
-                <div className="relative">
-                  <Hash className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-                  <input
-                    type="text"
-                    required
-                    placeholder={t('nimPlaceholder')}
-                    value={nomorInduk}
-                    onChange={(e) => setNomorInduk(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1D3587] focus:bg-white focus:ring-4 focus:ring-[#1D3587]/12"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-700">
                   Nama Lengkap
                 </label>
                 <div className="relative">
@@ -209,7 +190,7 @@ export const LoginStudent: React.FC = () => {
                   <input
                     type="text"
                     required
-                    placeholder={t('namePlaceholder')}
+                    placeholder="Masukkan nama lengkap Anda"
                     value={namaLengkap}
                     onChange={(e) => setNamaLengkap(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1D3587] focus:bg-white focus:ring-4 focus:ring-[#1D3587]/12"
@@ -219,16 +200,16 @@ export const LoginStudent: React.FC = () => {
 
               <div>
                 <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-                  Email
+                  No. Telepon (WA) atau Email
                 </label>
                 <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                  <Phone className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
                   <input
-                    type="email"
+                    type="text"
                     required
-                    placeholder="nama@edua.id"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="0812xxxxxxxx atau nama@email.com"
+                    value={kontak}
+                    onChange={(e) => setKontak(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1D3587] focus:bg-white focus:ring-4 focus:ring-[#1D3587]/12"
                   />
                 </div>
@@ -236,15 +217,15 @@ export const LoginStudent: React.FC = () => {
 
               <div>
                 <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-                  Token Ujian
+                  Token Ujian Pribadi
                 </label>
                 <div className="relative">
                   <Key className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
                   <input
                     type="text"
                     required
-                    maxLength={6}
-                    placeholder={t('tokenPlaceholder')}
+                    maxLength={8}
+                    placeholder="Masukkan 6 karakter token"
                     value={tokenUjian}
                     onChange={(e) => setTokenUjian(e.target.value.toUpperCase())}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-10 pr-4 text-sm font-bold uppercase tracking-widest text-slate-900 outline-none transition placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-400 focus:border-[#1D3587] focus:bg-white focus:ring-4 focus:ring-[#1D3587]/12"
