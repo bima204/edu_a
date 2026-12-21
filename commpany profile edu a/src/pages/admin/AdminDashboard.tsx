@@ -43,8 +43,6 @@ export function AdminDashboard() {
   const cards = [
     { label: 'Total Fitur / Layanan', value: stats?.totalFitur ?? 0, icon: Layers, color: 'text-blue-600 bg-blue-50' },
     { label: 'Foto Galeri', value: stats?.totalGaleri ?? 0, icon: ImageIcon, color: 'text-indigo-600 bg-indigo-50' },
-    { label: 'Total Pesan Masuk', value: stats?.totalPesan ?? 0, icon: Mail, color: 'text-emerald-600 bg-emerald-50' },
-    { label: 'Belum Dibaca', value: stats?.pesanBelumDibaca ?? 0, icon: BellRing, color: 'text-rose-600 bg-rose-50' },
   ];
 
   const shortcuts = [
@@ -118,41 +116,6 @@ export function AdminDashboard() {
         </div>
       </div>
 
-      {/* Recent Messages */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-          <h2 className="text-sm font-bold text-slate-900">Pesan Masuk Terbaru</h2>
-          <Link to="/admin/pesan" className="text-xs font-semibold text-blue-600 hover:underline">
-            Lihat Semua
-          </Link>
-        </div>
-        {!stats?.recentMessages?.length ? (
-          <div className="p-8 text-center text-sm text-slate-400">Belum ada pesan masuk.</div>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {stats.recentMessages.map((m) => (
-              <div key={m.id} className="px-5 py-3.5 flex items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-slate-900 truncate">{m.nama}</span>
-                    {!m.sudah_dibaca && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-600">
-                        Baru
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-xs text-slate-500 truncate">
-                    {m.subjek || '(Tanpa Subjek)'} — {m.email}
-                  </div>
-                </div>
-                <span className="text-[11px] text-slate-400 shrink-0">
-                  {new Date(m.dibuat_pada).toLocaleDateString('id-ID')}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
     </div>
   );
 }

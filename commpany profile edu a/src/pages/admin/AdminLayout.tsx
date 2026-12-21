@@ -29,7 +29,6 @@ const SIDEBAR_LINKS = [
   { to: '/admin/fitur', label: 'Program & Keunggulan', icon: Layers },
   { to: '/admin/galeri', label: 'Galeri Foto', icon: ImageIcon },
   { to: '/admin/kontak', label: 'Kontak, CTA & Footer', icon: Phone },
-  { to: '/admin/pesan', label: 'Pesan Masuk', icon: Mail },
   { to: '/admin/akun', label: 'Akun Admin', icon: UserCog },
 ];
 

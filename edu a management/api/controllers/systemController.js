@@ -741,7 +741,7 @@ export async function getPublicReviews(_req, res) {
     const [reviews] = await pool.query(
       `SELECT u.id, u.rating, u.komentar, u.dibuat_pada,
               COALESCE(s.nama_lengkap, 'Siswa EduA') AS nama_siswa,
-              COALESCE(s.jenjang, '') AS jenjang_siswa,
+              COALESCE(s.jenjang_kelas, '') AS jenjang_siswa,
               COALESCE(t.nama_lengkap, '') AS nama_tutor
        FROM ulasan_sesi u
        LEFT JOIN siswa s ON s.id = u.siswa_id

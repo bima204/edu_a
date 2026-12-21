@@ -19,7 +19,6 @@ import AdminProfileVisiMisi from '@/pages/admin/AdminProfileVisiMisi';
 import AdminFeatures from '@/pages/admin/AdminFeatures';
 import AdminGallery from '@/pages/admin/AdminGallery';
 import AdminContact from '@/pages/admin/AdminContact';
-import AdminMessages from '@/pages/admin/AdminMessages';
 import AdminAccount from '@/pages/admin/AdminAccount';
 
 function PageTransition({ children }: { children: React.ReactNode }) {
@@ -144,7 +143,6 @@ function AnimatedRoutes() {
           <Route path="fitur" element={<AdminFeatures />} />
           <Route path="galeri" element={<AdminGallery />} />
           <Route path="kontak" element={<AdminContact />} />
-          <Route path="pesan" element={<AdminMessages />} />
           <Route path="akun" element={<AdminAccount />} />
         </Route>
 
