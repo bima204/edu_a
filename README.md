@@ -6,7 +6,7 @@ Tiga sistem terintegrasi dengan **`edu a management`** sebagai **Single Source o
 | :--- | :--- | :--- | :--- | :--- |
 | **edu a management** | `:5173` | `:5001` | `edua_management` | Pusat operasional, CRM/prospek, siswa, tutor, jadwal, tagihan, akuntansi, laporan belajar, skor ujian, & konfigurasi form |
 | **edu a exam** | `:5174` | `:5002` | `eduaexam` | Platform ujian online CBT via HP/Laptop (Token unik per peserta, WA Blast, Room Scan Panorama AI, & snapshot berkala retensi 3 hari) |
-| **commpany profile edu a** | `:5175` | `:5005` | `landingpageedua` | Website publik, form `/daftar` dinamis, Sandbox Payment Gateway, Portal Siswa/Ortu (`/siswa`), & Portal Tutor (`/tutor`) |
+| **commpany profile edu a** | `:5175` | `:5005` | `landingpageedua` | Website publik multi-tema (GSAP + 3D Gallery), form `/daftar` dinamis, CMS `/admin`, Sandbox Payment Gateway, Portal Siswa/Ortu (`/siswa`), & Portal Tutor (`/tutor`) |
 
 ---
 
@@ -101,7 +101,8 @@ Pastikan aplikasi target sudah berjalan (`npm run dev`), lalu di folder root `ed
 ---
 
 ## 4. Alur Integrasi Utama (Tanpa Double Entry)
-1. **Form Daftar Dinamis:** Diatur dari `edu a management` (*Ecosystem → Company Profile & Pembayaran → Atur Form Daftar*), di-render di `/daftar` (`commpany profile edu a`), dan submit langsung ke tabel `prospek` & akun `siswa` (status awal *Pendaftar*).
-2. **Pembayaran & Aktivasi Siswa:** Pembayaran di `/siswa` (Transfer Manual / QRIS / VA / Sandbox) otomatis mengirim webhook ke `edu a management` → mengaktifkan status **Siswa Aktif**, melunasi `tagihan`, dan memposting jurnal ke `jurnal_umum`.
-3. **Portal Siswa & Ortu (`/siswa`):** Menampilkan tagihan, jadwal belajar, catatan tutor, event spesial liburan, skor TOEFL (`exam_results`), serta fitur ulasan bintang yang tampil di Landing Page.
-4. **Sync Peserta, WA Blast & Skor Ujian:** Dari `edu a management` (*Ecosystem → EduA Exam*), kirim siswa ke sesi ujian; di `edu a exam`, peserta mendapat token unik pribadi (bisa dikirim otomatis via **WA Blast**), melakukan **Room Scan Panorama AI**, dan setelah submit ujian, skor TOEFL otomatis masuk kembali ke Management.
+1. **Website & CMS (`commpany profile edu a`):** Landing page menggunakan desain multi-tema (Astronot, Blueprint, Lab Sirkuit, Tata Surya, Kompas, & Jungle) dengan scroll-spy navbar, daftar tutor & ulasan live dari `edu a management`, serta form kontak yang langsung diarahkan ke WhatsApp (tanpa kotak pesan masuk terpisah di CMS).
+2. **Form Daftar Dinamis:** Diatur dari `edu a management` (*Ecosystem → Company Profile & Pembayaran → Atur Form Daftar*), di-render di `/daftar` (`commpany profile edu a`), dan submit langsung ke tabel `prospek` & akun `siswa` (status awal *Pendaftar*).
+3. **Pembayaran & Aktivasi Siswa:** Pembayaran di `/siswa` (Transfer Manual / QRIS / VA / Sandbox) otomatis mengirim webhook ke `edu a management` → mengaktifkan status **Siswa Aktif**, melunasi `tagihan`, dan memposting jurnal ke `jurnal_umum`.
+4. **Portal Siswa & Ortu (`/siswa`):** Menampilkan tagihan, jadwal belajar, catatan tutor, event spesial liburan, skor TOEFL (`exam_results`), serta fitur ulasan bintang yang tampil di Landing Page.
+5. **Sync Peserta, WA Blast & Skor Ujian:** Dari `edu a management` (*Ecosystem → EduA Exam*), kirim siswa ke sesi ujian; di `edu a exam`, peserta mendapat token unik pribadi (bisa dikirim otomatis via **WA Blast**), melakukan **Room Scan Panorama AI**, dan setelah submit ujian, skor TOEFL otomatis masuk kembali ke Management.
