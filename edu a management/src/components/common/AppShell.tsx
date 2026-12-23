@@ -4,7 +4,7 @@ import {
   LayoutDashboard, CheckSquare, TrendingUp, FileText, Calendar, Repeat,
   BookOpen, GraduationCap, Users, UserCheck, Tablet, MapPin, CreditCard,
   Wallet, Scale, BarChart3, Settings, ShieldCheck, PanelLeftClose,
-  PanelLeftOpen, Search, Sun, Moon, Bell, LogOut, ChevronDown, Building2, Eye, HelpCircle,
+  PanelLeftOpen, Search, Sun, Moon, Bell, LogOut, ChevronDown, Building2, Eye, HelpCircle, MessageCircle,
 } from 'lucide-react';
 import { NAV_GROUPS } from '@/lib/navigation';
 import { api } from '@/services/api';
@@ -17,7 +17,7 @@ import { OnboardingTutorialModal, ONBOARDING_STORAGE_KEY } from './OnboardingTut
 const ICONS: Record<string, typeof LayoutDashboard> = {
   LayoutDashboard, CheckSquare, TrendingUp, FileText, Calendar, Repeat,
   BookOpen, GraduationCap, Users, UserCheck, Tablet, MapPin, CreditCard,
-  Wallet, Scale, BarChart3, Settings, ShieldCheck, HelpCircle,
+  Wallet, Scale, BarChart3, Settings, ShieldCheck, HelpCircle, MessageCircle,
 };
 
 export function AppShell({ children }: { children: ReactNode }) {

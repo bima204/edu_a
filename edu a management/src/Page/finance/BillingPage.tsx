@@ -33,6 +33,9 @@ export function BillingPage() {
 
   const nextMonth = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
   const [form, setForm] = useState({ siswa_id: '', total_tagihan: '500000', jatuh_tempo: nextMonth });
+  const [genMonth, setGenMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [genExtraTarget, setGenExtraTarget] = useState<'CURRENT' | 'NEXT'>('CURRENT');
+  const [generating, setGenerating] = useState(false);
 
   const notify = (type: 'ok' | 'err', msg: string) => {
     setToast({ type, msg });
@@ -84,6 +87,26 @@ export function BillingPage() {
     }
   };
 
+  const handleGenerateMonthly = async () => {
+    setGenerating(true);
+    try {
+      const res = await api.post('/billing/generate-monthly', {
+        periode_bulan: genMonth,
+        target_extra: genExtraTarget,
+      });
+      notify('ok', res.data.message);
+      load();
+    } catch (err: unknown) {
+      notify(
+        'err',
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+          'Gagal generate tagihan bulanan.'
+      );
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -108,6 +131,40 @@ export function BillingPage() {
           {toast.msg}
         </div>
       )}
+
+      {/* Generator Tagihan Bulanan & Over-Session Charge */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-edua-navy/20 bg-edua-navy-soft/50 p-4">
+        <div>
+          <div className="text-sm font-extrabold text-edua-navy">Hitung Tagihan Bulanan &amp; Kelebihan Sesi (Over-Session Charge)</div>
+          <div className="text-xs text-slate-600">
+            Rumus otomatis: jika <code>total_hadir &gt; kuota_paket</code> (mis. 9x dari paket 8x), selisihnya dikali tarif extra di Master Tarif.
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="month"
+            value={genMonth}
+            onChange={(e) => setGenMonth(e.target.value)}
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold outline-none"
+          />
+          <select
+            value={genExtraTarget}
+            onChange={(e) => setGenExtraTarget(e.target.value as 'CURRENT' | 'NEXT')}
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold outline-none"
+          >
+            <option value="CURRENT">Extra Charge Masuk Bulan Ini</option>
+            <option value="NEXT">Extra Charge Dicatat untuk Bulan Depan</option>
+          </select>
+          <button
+            type="button"
+            disabled={generating}
+            onClick={handleGenerateMonthly}
+            className="rounded-xl bg-edua-navy px-4 py-2 text-xs font-bold text-white hover:bg-edua-navy-dark disabled:opacity-50"
+          >
+            {generating ? 'Menghitung...' : 'Generate Draf Tagihan'}
+          </button>
+        </div>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <form onSubmit={handleCreate} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">

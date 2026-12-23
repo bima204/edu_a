@@ -38,9 +38,20 @@ export function ScheduleBoardPage() {
   const [siswa, setSiswa] = useState<RefOption[]>([]);
   const [tutor, setTutor] = useState<RefOption[]>([]);
   const [mapel, setMapel] = useState<RefOption[]>([]);
+  const [rombels, setRombels] = useState<Array<{ id: number; nama_rombel: string; jenjang: string; nama_tutor: string | null; frekuensi_mingguan: number; jumlah_siswa: number; anggota: Array<{ siswa_id: number; nama_lengkap: string }> }>>([]);
+  const [rutinList, setRutinList] = useState<Array<{ id: number; tipe_kelas: string; nama_rombel: string | null; nama_siswa: string | null; nama_tutor: string; hari: string; jam_mulai: string; jam_selesai: string; lokasi: string }>>([]);
+  const [activeTab, setActiveTab] = useState<'sesi' | 'rombel' | 'rutin'>('sesi');
   const [viewMode, setViewMode] = useState<'all' | 'tutor' | 'lokasi'>('all');
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
   const navigate = useNavigate();
+
+  const [rombelForm, setRombelForm] = useState({ nama_rombel: '', jenjang: 'SD', tutor_id: '', mapel_id: '', frekuensi_mingguan: '2', ruangan_atau_link: '', siswa_ids: [] as number[] });
+  const [rutinForm, setRutinForm] = useState({ tipe_kelas: 'REGULER', rombel_id: '', siswa_id: '', tutor_id: '', mapel_id: '', hari: 'Senin', jam_mulai: '16:00', jam_selesai: '17:30', lokasi: 'DI_TEMPAT' });
+  const [rescheduleSesi, setRescheduleSesi] = useState<Sesi | null>(null);
+  const [rescheduleForm, setRescheduleForm] = useState({ tanggal: '', jam_mulai: '16:00', jam_selesai: '17:30', lokasi: 'DI_TEMPAT', catatan_reschedule: '' });
+  const [absenSesi, setAbsenSesi] = useState<Sesi | null>(null);
+  const [absenLokasi, setAbsenLokasi] = useState('DI_TEMPAT');
+  const [absenStatus, setAbsenStatus] = useState('HADIR');
 
   const today = new Date().toISOString().slice(0, 10);
   const [form, setForm] = useState({
@@ -61,13 +72,87 @@ export function ScheduleBoardPage() {
 
   const load = async () => {
     try {
-      const res = await api.get('/sesi');
+      const [res, rRes, jrRes] = await Promise.all([
+        api.get('/sesi'),
+        api.get('/rombel').catch(() => ({ data: { rombel: [] } })),
+        api.get('/jadwal-rutin').catch(() => ({ data: { jadwal_rutin: [] } })),
+      ]);
       setRows(res.data.sesi || []);
       setSiswa(res.data.refs?.siswa || []);
       setTutor(res.data.refs?.tutor || []);
       setMapel(res.data.refs?.mapel || []);
+      setRombels(rRes.data?.rombel || []);
+      setRutinList(jrRes.data?.jadwal_rutin || []);
     } catch {
       notify('err', 'Gagal memuat jadwal sesi.');
+    }
+  };
+
+  const handleCreateRombel = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await api.post('/rombel', rombelForm);
+      notify('ok', res.data.message);
+      setRombelForm({ nama_rombel: '', jenjang: 'SD', tutor_id: '', mapel_id: '', frekuensi_mingguan: '2', ruangan_atau_link: '', siswa_ids: [] });
+      load();
+    } catch {
+      notify('err', 'Gagal membuat rombel.');
+    }
+  };
+
+  const handleCreateRutin = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await api.post('/jadwal-rutin', rutinForm);
+      notify('ok', res.data.message);
+      load();
+    } catch {
+      notify('err', 'Gagal menyimpan jadwal rutin.');
+    }
+  };
+
+  const handleGenerateFromRutin = async () => {
+    try {
+      const res = await api.post('/jadwal-rutin/generate', { weeks: 4 });
+      notify('ok', res.data.message);
+      setActiveTab('sesi');
+      load();
+    } catch {
+      notify('err', 'Gagal generate sesi rutin.');
+    }
+  };
+
+  const handleSaveReschedule = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!rescheduleSesi) return;
+    try {
+      const res = await api.patch(`/sesi/${rescheduleSesi.id}/reschedule`, {
+        waktu_mulai: `${rescheduleForm.tanggal} ${rescheduleForm.jam_mulai}:00`,
+        waktu_selesai: `${rescheduleForm.tanggal} ${rescheduleForm.jam_selesai}:00`,
+        lokasi: rescheduleForm.lokasi,
+        catatan_reschedule: rescheduleForm.catatan_reschedule,
+      });
+      notify('ok', res.data.message);
+      setRescheduleSesi(null);
+      load();
+    } catch {
+      notify('err', 'Gagal reschedule sesi.');
+    }
+  };
+
+  const handleSaveAbsen = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!absenSesi || !absenSesi.siswa_id) return;
+    try {
+      const res = await api.post(`/sesi/${absenSesi.id}/kehadiran`, {
+        lokasi: absenLokasi,
+        items: [{ siswa_id: absenSesi.siswa_id, status_hadir: absenStatus }],
+      });
+      notify('ok', res.data.message);
+      setAbsenSesi(null);
+      load();
+    } catch {
+      notify('err', 'Gagal menyimpan absensi.');
     }
   };
 
@@ -169,6 +254,220 @@ export function ScheduleBoardPage() {
         </div>
       )}
 
+      {/* Sub-Menu Penjadwalan */}
+      <div className="flex flex-wrap gap-2">
+        {[
+          { key: 'sesi' as const, label: 'Daftar Sesi & Reschedule' },
+          { key: 'rombel' as const, label: `Rombel / Kelas Umum (${rombels.length})` },
+          { key: 'rutin' as const, label: `Jadwal Rutin Mingguan (${rutinList.length})` },
+        ].map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setActiveTab(t.key)}
+            className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
+              activeTab === t.key
+                ? 'bg-edua-navy text-white'
+                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'rombel' && (
+        <div className="grid gap-6 lg:grid-cols-3">
+          <form onSubmit={handleCreateRombel} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+            <h2 className="text-sm font-bold">Buat Rombel Kelas Reguler (1 Sesi : Banyak Siswa)</h2>
+            <input
+              required
+              placeholder="Nama Rombel (mis. Reguler SMP Sore A) *"
+              value={rombelForm.nama_rombel}
+              onChange={(e) => setRombelForm({ ...rombelForm, nama_rombel: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={rombelForm.jenjang}
+                onChange={(e) => setRombelForm({ ...rombelForm, jenjang: e.target.value })}
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold dark:border-slate-700 dark:bg-slate-800"
+              >
+                <option value="SD">Jenjang SD</option>
+                <option value="SMP">Jenjang SMP</option>
+                <option value="SMA">Jenjang SMA</option>
+                <option value="UMUM">Umum / TOEFL</option>
+              </select>
+              <input
+                type="number"
+                min={1}
+                placeholder="Sesi/Mgg"
+                value={rombelForm.frekuensi_mingguan}
+                onChange={(e) => setRombelForm({ ...rombelForm, frekuensi_mingguan: e.target.value })}
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+              />
+            </div>
+            <select
+              value={rombelForm.tutor_id}
+              onChange={(e) => setRombelForm({ ...rombelForm, tutor_id: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+            >
+              <option value="">-- Pilih Tutor Penanggung Jawab --</option>
+              {tutor.map((t) => <option key={t.id} value={t.id}>{t.nama_lengkap}</option>)}
+            </select>
+            <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2.5 text-xs dark:border-slate-700">
+              <div className="font-bold text-slate-500 mb-1">Pilih Siswa Anggota Rombel:</div>
+              {siswa.map((s) => (
+                <label key={s.id} className="flex items-center gap-2 py-0.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={rombelForm.siswa_ids.includes(s.id)}
+                    onChange={(e) =>
+                      setRombelForm((prev) => ({
+                        ...prev,
+                        siswa_ids: e.target.checked
+                          ? [...prev.siswa_ids, s.id]
+                          : prev.siswa_ids.filter((id) => id !== s.id),
+                      }))
+                    }
+                  />
+                  <span>{s.nama_lengkap}</span>
+                </label>
+              ))}
+            </div>
+            <button className="w-full rounded-xl bg-edua-navy py-2.5 text-xs font-bold text-white hover:bg-edua-navy-dark">
+              Simpan Rombel
+            </button>
+          </form>
+          <div className="space-y-3 lg:col-span-2">
+            {rombels.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-400">
+                Belum ada rombel kelas reguler.
+              </div>
+            ) : (
+              rombels.map((r) => (
+                <div key={r.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="font-extrabold text-sm">{r.nama_rombel}</span>
+                      <span className="ml-2 rounded-full bg-edua-navy-soft px-2 py-0.5 text-[10px] font-bold text-edua-navy">
+                        {r.jenjang} • {r.frekuensi_mingguan}x/minggu
+                      </span>
+                    </div>
+                    <span className="text-xs font-bold text-emerald-600">{r.jumlah_siswa} siswa</span>
+                  </div>
+                  <div className="mt-1 text-xs text-slate-500">Tutor: {r.nama_tutor || '-'}</div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {r.anggota?.map((a) => (
+                      <span key={a.siswa_id} className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold">
+                        {a.nama_lengkap}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'rutin' && (
+        <div className="grid gap-6 lg:grid-cols-3">
+          <form onSubmit={handleCreateRutin} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+            <h2 className="text-sm font-bold">Tambah Jadwal Rutin Mingguan</h2>
+            <select
+              value={rutinForm.tipe_kelas}
+              onChange={(e) => setRutinForm({ ...rutinForm, tipe_kelas: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold dark:border-slate-700 dark:bg-slate-800"
+            >
+              <option value="REGULER">Reguler (Rombel / Banyak Siswa)</option>
+              <option value="PRIVATE">Private (1 Siswa)</option>
+            </select>
+            {rutinForm.tipe_kelas === 'REGULER' ? (
+              <select
+                required
+                value={rutinForm.rombel_id}
+                onChange={(e) => setRutinForm({ ...rutinForm, rombel_id: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+              >
+                <option value="">-- Pilih Rombel --</option>
+                {rombels.map((r) => <option key={r.id} value={r.id}>{r.nama_rombel} ({r.jenjang})</option>)}
+              </select>
+            ) : (
+              <select
+                required
+                value={rutinForm.siswa_id}
+                onChange={(e) => setRutinForm({ ...rutinForm, siswa_id: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+              >
+                <option value="">-- Pilih Siswa Private --</option>
+                {siswa.map((s) => <option key={s.id} value={s.id}>{s.nama_lengkap}</option>)}
+              </select>
+            )}
+            <select
+              required
+              value={rutinForm.tutor_id}
+              onChange={(e) => setRutinForm({ ...rutinForm, tutor_id: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+            >
+              <option value="">-- Pilih Tutor * --</option>
+              {tutor.map((t) => <option key={t.id} value={t.id}>{t.nama_lengkap}</option>)}
+            </select>
+            <div className="grid grid-cols-3 gap-2">
+              <select
+                value={rutinForm.hari}
+                onChange={(e) => setRutinForm({ ...rutinForm, hari: e.target.value })}
+                className="rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-xs font-bold dark:border-slate-700 dark:bg-slate-800"
+              >
+                {['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'].map((h) => (
+                  <option key={h} value={h}>{h}</option>
+                ))}
+              </select>
+              <input type="time" value={rutinForm.jam_mulai} onChange={(e) => setRutinForm({ ...rutinForm, jam_mulai: e.target.value })} className="rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+              <input type="time" value={rutinForm.jam_selesai} onChange={(e) => setRutinForm({ ...rutinForm, jam_selesai: e.target.value })} className="rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+            </div>
+            <select
+              value={rutinForm.lokasi}
+              onChange={(e) => setRutinForm({ ...rutinForm, lokasi: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800"
+            >
+              <option value="DI_TEMPAT">Di Cabang / Tempat EduA</option>
+              <option value="DI_RUMAH_SISWA">Di Rumah Siswa (+ Transport Fee)</option>
+              <option value="ONLINE">Online</option>
+            </select>
+            <button className="w-full rounded-xl bg-edua-navy py-2.5 text-xs font-bold text-white hover:bg-edua-navy-dark">
+              Simpan Jadwal Rutin
+            </button>
+          </form>
+          <div className="space-y-3 lg:col-span-2">
+            <div className="flex items-center justify-between rounded-2xl border border-edua-navy/20 bg-edua-navy-soft/50 p-4">
+              <div className="text-xs text-slate-700">
+                <strong>Auto-Generate Sesi:</strong> Buat otomatis jadwal pertemuan 4 minggu ke depan dari seluruh template rutin aktif.
+              </div>
+              <button
+                type="button"
+                onClick={handleGenerateFromRutin}
+                className="shrink-0 rounded-xl bg-edua-navy px-4 py-2 text-xs font-bold text-white hover:bg-edua-navy-dark"
+              >
+                Generate 4 Minggu
+              </button>
+            </div>
+            <div className="space-y-2">
+              {rutinList.map((jr) => (
+                <div key={jr.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-800 dark:bg-slate-900">
+                  <div>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold mr-2">{jr.tipe_kelas}</span>
+                    <strong>{jr.nama_rombel || jr.nama_siswa || '-'}</strong> — {jr.hari}, {jr.jam_mulai.slice(0, 5)}–{jr.jam_selesai.slice(0, 5)}
+                    <div className="text-[11px] text-slate-500 mt-0.5">Tutor: {jr.nama_tutor} • Lokasi: {jr.lokasi}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'sesi' && (
       <div className="grid gap-6 lg:grid-cols-3">
         <form onSubmit={handleCreate} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <h2 className="text-sm font-bold">Jadwalkan Sesi Baru</h2>
@@ -305,7 +604,7 @@ export function ScheduleBoardPage() {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <select
                             value={s.status}
                             onChange={(e) => handleStatus(s.id, e.target.value as Sesi['status'])}
@@ -318,6 +617,33 @@ export function ScheduleBoardPage() {
                             <option value="izin">Izin</option>
                             <option value="dibatalkan">Batal</option>
                           </select>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAbsenSesi(s);
+                              setAbsenLokasi('DI_TEMPAT');
+                              setAbsenStatus('HADIR');
+                            }}
+                            className="rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100"
+                          >
+                            Absen &amp; Lokasi
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRescheduleSesi(s);
+                              setRescheduleForm({
+                                tanggal: String(s.waktu_mulai).slice(0, 10),
+                                jam_mulai: formatTime24(s.waktu_mulai),
+                                jam_selesai: formatTime24(s.waktu_selesai),
+                                lokasi: 'DI_TEMPAT',
+                                catatan_reschedule: '',
+                              });
+                            }}
+                            className="rounded-lg bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-800 hover:bg-amber-100"
+                          >
+                            Reschedule
+                          </button>
                           <button
                             onClick={() => navigate('/substitutes')}
                             title="Ajukan Pengganti / Alihkan Honor"
@@ -338,6 +664,54 @@ export function ScheduleBoardPage() {
           ))}
         </div>
       </div>
+      )}
+
+      {rescheduleSesi && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form onSubmit={handleSaveReschedule} className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-5 shadow-xl dark:bg-slate-900">
+            <h3 className="text-sm font-extrabold">Reschedule Sesi (Tanpa Ubah Jadwal Rutin)</h3>
+            <input type="date" required value={rescheduleForm.tanggal} onChange={(e) => setRescheduleForm({ ...rescheduleForm, tanggal: e.target.value })} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+            <div className="grid grid-cols-2 gap-2">
+              <input type="time" required value={rescheduleForm.jam_mulai} onChange={(e) => setRescheduleForm({ ...rescheduleForm, jam_mulai: e.target.value })} className="rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+              <input type="time" required value={rescheduleForm.jam_selesai} onChange={(e) => setRescheduleForm({ ...rescheduleForm, jam_selesai: e.target.value })} className="rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+            </div>
+            <select value={rescheduleForm.lokasi} onChange={(e) => setRescheduleForm({ ...rescheduleForm, lokasi: e.target.value })} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
+              <option value="DI_TEMPAT">Di Cabang / Tempat EduA</option>
+              <option value="DI_RUMAH_SISWA">Di Rumah Siswa (+ Transport)</option>
+              <option value="ONLINE">Online</option>
+            </select>
+            <input placeholder="Catatan reschedule (opsional)" value={rescheduleForm.catatan_reschedule} onChange={(e) => setRescheduleForm({ ...rescheduleForm, catatan_reschedule: e.target.value })} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setRescheduleSesi(null)} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold">Batal</button>
+              <button type="submit" className="rounded-xl bg-edua-navy px-4 py-2 text-xs font-bold text-white">Simpan Reschedule</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {absenSesi && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form onSubmit={handleSaveAbsen} className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-5 shadow-xl dark:bg-slate-900">
+            <h3 className="text-sm font-extrabold">Catat Kehadiran &amp; Lokasi</h3>
+            <div className="text-xs text-slate-500">Siswa: <strong>{absenSesi.nama_siswa || '-'}</strong></div>
+            <select value={absenStatus} onChange={(e) => setAbsenStatus(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold dark:border-slate-700 dark:bg-slate-800">
+              <option value="HADIR">HADIR</option>
+              <option value="ALPA">ALPA (Belum Berangkat)</option>
+              <option value="IZIN">IZIN</option>
+              <option value="SAKIT">SAKIT</option>
+            </select>
+            <select value={absenLokasi} onChange={(e) => setAbsenLokasi(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800">
+              <option value="DI_TEMPAT">Lokasi: Di Tempat EduA</option>
+              <option value="DI_RUMAH_SISWA">Lokasi: Di Rumah Siswa (+ Transport Fee)</option>
+              <option value="ONLINE">Lokasi: Online</option>
+            </select>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setAbsenSesi(null)} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold">Batal</button>
+              <button type="submit" className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white">Simpan Kehadiran</button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

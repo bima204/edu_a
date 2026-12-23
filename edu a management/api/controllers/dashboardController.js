@@ -16,7 +16,48 @@ export async function getDashboardSummary(req, res) {
         (SELECT COUNT(*) FROM mata_pelajaran WHERE status_aktif = 1${bWhere()}) AS mapel_aktif,
         (SELECT COUNT(*) FROM program_belajar WHERE status_aktif = 1${bWhere()}) AS program_aktif,
         (SELECT COUNT(*) FROM bagan_akun WHERE is_header = 0 AND status_aktif = 1${bWhere()}) AS akun_aktif,
-        (SELECT COALESCE(SUM(total_tagihan - total_dibayar), 0) FROM tagihan WHERE status IN ('belum_lunas','sebagian')${bWhere()}) AS total_tunggakan
+        (SELECT COALESCE(SUM(total_tagihan - total_dibayar), 0) FROM tagihan WHERE status IN ('belum_lunas','sebagian')${bWhere()}) AS total_tunggakan,
+        (SELECT COUNT(*) FROM siswa WHERE status = 'aktif' AND cohort_type = 'LEGACY'${bWhere()}) AS siswa_legacy,
+        (SELECT COUNT(*) FROM siswa WHERE status = 'aktif' AND cohort_type = 'NEW'${bWhere()}) AS siswa_baru,
+        (SELECT COUNT(*) FROM tagihan WHERE periode_bulan = DATE_FORMAT(CURDATE(), '%Y-%m') AND extra_session > 0${bWhere()}) AS siswa_extra_sesi
+    `);
+
+    const [upcomingSessions] = await pool.query(`
+      SELECT sk.id, DATE_FORMAT(sk.waktu_mulai, '%Y-%m-%d') AS tanggal,
+             DATE_FORMAT(sk.waktu_mulai, '%H:%i') AS jam_mulai,
+             DATE_FORMAT(sk.waktu_selesai, '%H:%i') AS jam_selesai,
+             sk.tipe_kelas, sk.lokasi, sk.nama_lokasi, sk.status,
+             mp.nama AS nama_mapel, s.nama_lengkap AS nama_siswa, t.nama_lengkap AS nama_tutor
+      FROM sesi_kelas sk
+      LEFT JOIN mata_pelajaran mp ON mp.id = sk.mapel_id
+      LEFT JOIN siswa s ON s.id = sk.siswa_id
+      LEFT JOIN tutor t ON t.id = sk.tutor_aktual_id
+      WHERE DATE(sk.waktu_mulai) >= CURDATE()${bWhere('sk')}
+      ORDER BY sk.waktu_mulai ASC
+      LIMIT 12
+    `);
+
+    const [monthScheduleDays] = await pool.query(`
+      SELECT DATE_FORMAT(waktu_mulai, '%Y-%m-%d') AS tanggal, COUNT(*) AS total_sesi
+      FROM sesi_kelas
+      WHERE DATE_FORMAT(waktu_mulai, '%Y-%m') = DATE_FORMAT(CURDATE(), '%Y-%m')${bWhere()}
+      GROUP BY tanggal
+    `);
+
+    const [upcomingHolidays] = await pool.query(`
+      SELECT id, DATE_FORMAT(tanggal, '%Y-%m-%d') AS tanggal, nama_libur, jenis, jam_acara, lokasi
+      FROM hari_libur
+      WHERE DATE_FORMAT(tanggal, '%Y-%m') = DATE_FORMAT(CURDATE(), '%Y-%m')${bWhere()}
+      ORDER BY tanggal ASC
+      LIMIT 6
+    `);
+
+    const [announcements] = await pool.query(`
+      SELECT id, judul, isi, audiens, DATE_FORMAT(dibuat_pada, '%d %b %Y') AS tanggal
+      FROM pengumuman
+      WHERE status_aktif = 1${bWhere()}
+      ORDER BY id DESC
+      LIMIT 4
     `);
 
     const [programs] = await pool.query(
@@ -52,9 +93,16 @@ export async function getDashboardSummary(req, res) {
         activePrograms: Number(counts?.program_aktif ?? 0),
         activeCoaAccounts: Number(counts?.akun_aktif ?? 0),
         outstandingAmount: Number(counts?.total_tunggakan ?? 0),
+        legacyStudents: Number(counts?.siswa_legacy ?? 0),
+        newStudents: Number(counts?.siswa_baru ?? 0),
+        overSessionStudents: Number(counts?.siswa_extra_sesi ?? 0),
       },
       programs,
       leadSources,
+      upcomingSessions,
+      monthScheduleDays,
+      upcomingHolidays,
+      announcements,
       cashflow: cashflow.map((c) => ({
         bulan: c.bulan,
         pemasukan: Number(c.pemasukan || 0),

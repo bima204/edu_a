@@ -31,6 +31,8 @@ interface StudentProfile {
   jenjang: string;
   cabang: string;
   nama_ortu: string;
+  report_frequency?: 'MINGGUAN' | 'PER_SEMESTER';
+  billing_reminder_type?: 'AWAL_BULAN' | 'AKHIR_BULAN' | 'MANUAL';
 }
 
 interface ReportItem {
@@ -199,6 +201,8 @@ export function StudentPortal() {
             jenjang: s.jenjang_kelas || 'Umum',
             cabang: s.cabang_nama || 'Pusat',
             nama_ortu: s.telepon_wali || '',
+            report_frequency: s.report_frequency || 'MINGGUAN',
+            billing_reminder_type: s.billing_reminder_type || 'AWAL_BULAN',
           });
           setSummary({
             totalPertemuan,
@@ -770,6 +774,21 @@ export function StudentPortal() {
                 )}
               </div>
             )}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-slate-50 border border-slate-200/80 px-4 py-2.5 text-xs">
+              <span className="font-semibold text-slate-600">
+                Preferensi Laporan Orang Tua:{' '}
+                <strong className="text-slate-900">
+                  {profile?.report_frequency === 'PER_SEMESTER' ? 'Per Semester' : 'Mingguan'}
+                </strong>
+              </span>
+              <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700">
+                {profile?.billing_reminder_type === 'AKHIR_BULAN'
+                  ? 'Tagihan: Akhir Bulan'
+                  : profile?.billing_reminder_type === 'MANUAL'
+                  ? 'Tagihan: Manual'
+                  : 'Tagihan: Awal Bulan'}
+              </span>
+            </div>
             {reports.length === 0 ? (
               <div className="bg-white rounded-3xl border border-dashed border-slate-200 p-12 text-center text-sm text-slate-500">
                 Belum ada laporan belajar. Report akan muncul setelah sesi belajar dimulai.

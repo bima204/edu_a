@@ -6,7 +6,21 @@ import { formatDateID, formatRupiah } from '@/lib/format';
 interface Paket { id: number; nama: string; nama_program: string; nama_mapel: string | null; tipe_tagihan: string; jumlah_sesi: number; masa_berlaku_hari: number; harga: number; }
 interface Enrollment { id: number; nama_siswa: string; nis: string; nama_paket: string; total_sesi: number; sisa_sesi: number; tanggal_kadaluarsa: string; status: string; }
 
+interface MasterTarifRow {
+  id: number;
+  nama_tarif: string;
+  cohort_type: 'LEGACY' | 'NEW';
+  tipe_kelas: 'REGULER' | 'PRIVATE';
+  jenjang: 'SD' | 'SMP' | 'SMA' | 'UMUM';
+  kuota_sesi: number;
+  frekuensi_mingguan: number;
+  tarif_paket: number;
+  tarif_extra_sesi: number;
+}
+
 export function PackagesPage() {
+  const [masterTarif, setMasterTarif] = useState<MasterTarifRow[]>([]);
+  const [savingTarifId, setSavingTarifId] = useState<number | null>(null);
   const [paket, setPaket] = useState<Paket[]>([]);
   const [enrollment, setEnrollment] = useState<Enrollment[]>([]);
   const [programs, setPrograms] = useState<Array<{ id: number; nama: string }>>([]);
@@ -24,14 +38,31 @@ export function PackagesPage() {
 
   const load = async () => {
     try {
-      const res = await api.get('/paket');
+      const [res, mtRes] = await Promise.all([
+        api.get('/paket'),
+        api.get('/master-tarif').catch(() => ({ data: { tarif: [] } })),
+      ]);
       setPaket(res.data.paket || []);
       setEnrollment(res.data.enrollment || []);
       setPrograms(res.data.refs?.program || []);
       setMapel(res.data.refs?.mapel || []);
       setSiswa(res.data.refs?.siswa || []);
+      setMasterTarif(mtRes.data?.tarif || []);
     } catch {
       notify('err', 'Gagal memuat paket belajar.');
+    }
+  };
+
+  const handleSaveMasterTarif = async (row: MasterTarifRow) => {
+    setSavingTarifId(row.id);
+    try {
+      const res = await api.put(`/master-tarif/${row.id}`, row);
+      notify('ok', res.data.message);
+      load();
+    } catch {
+      notify('err', 'Gagal menyimpan master tarif.');
+    } finally {
+      setSavingTarifId(null);
     }
   };
 
@@ -79,6 +110,121 @@ export function PackagesPage() {
           {toast.msg}
         </div>
       )}
+
+      {/* Master Data Tarif Dinamis (Lama vs Baru · Reguler vs Private · SD/SMP/SMA/Umum) */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-extrabold">Master Tarif Siswa Dinamis (Lama vs Baru)</h2>
+            <p className="text-xs text-slate-500">
+              Isi atau ubah tarif paket &amp; tarif kelebihan sesi (extra charge) per kategori kapan saja tanpa mengubah kode.
+            </p>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-slate-100 bg-slate-50 text-[11px] uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-800">
+              <tr>
+                <th className="px-3 py-2">Kategori</th>
+                <th className="px-3 py-2">Kuota/Bln</th>
+                <th className="px-3 py-2">Sesi/Mgg</th>
+                <th className="px-3 py-2">Tarif Paket (Rp)</th>
+                <th className="px-3 py-2">Extra / Sesi (Rp)</th>
+                <th className="px-3 py-2 text-right">Simpan</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {masterTarif.map((row) => (
+                <tr key={row.id}>
+                  <td className="px-3 py-2">
+                    <div className="font-bold">{row.nama_tarif}</div>
+                    <div className="flex gap-1 pt-0.5 text-[10px]">
+                      <span
+                        className={`rounded-full px-2 py-0.5 font-bold ${
+                          row.cohort_type === 'LEGACY'
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-blue-100 text-blue-800'
+                        }`}
+                      >
+                        {row.cohort_type === 'LEGACY' ? 'LAMA' : 'BARU'}
+                      </span>
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">
+                        {row.tipe_kelas} • {row.jenjang}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="px-3 py-2">
+                    <input
+                      type="number"
+                      min={1}
+                      value={row.kuota_sesi}
+                      onChange={(e) =>
+                        setMasterTarif((prev) =>
+                          prev.map((x) => (x.id === row.id ? { ...x, kuota_sesi: Number(e.target.value) } : x))
+                        )
+                      }
+                      className="w-16 rounded-lg border border-slate-200 px-2 py-1 font-mono dark:border-slate-700 dark:bg-slate-800"
+                    />
+                  </td>
+                  <td className="px-3 py-2">
+                    <input
+                      type="number"
+                      min={1}
+                      value={row.frekuensi_mingguan}
+                      onChange={(e) =>
+                        setMasterTarif((prev) =>
+                          prev.map((x) =>
+                            x.id === row.id ? { ...x, frekuensi_mingguan: Number(e.target.value) } : x
+                          )
+                        )
+                      }
+                      className="w-16 rounded-lg border border-slate-200 px-2 py-1 font-mono dark:border-slate-700 dark:bg-slate-800"
+                    />
+                  </td>
+                  <td className="px-3 py-2">
+                    <input
+                      type="number"
+                      min={0}
+                      value={row.tarif_paket}
+                      onChange={(e) =>
+                        setMasterTarif((prev) =>
+                          prev.map((x) => (x.id === row.id ? { ...x, tarif_paket: Number(e.target.value) } : x))
+                        )
+                      }
+                      className="w-28 rounded-lg border border-slate-200 px-2 py-1 font-mono dark:border-slate-700 dark:bg-slate-800"
+                    />
+                  </td>
+                  <td className="px-3 py-2">
+                    <input
+                      type="number"
+                      min={0}
+                      value={row.tarif_extra_sesi}
+                      onChange={(e) =>
+                        setMasterTarif((prev) =>
+                          prev.map((x) =>
+                            x.id === row.id ? { ...x, tarif_extra_sesi: Number(e.target.value) } : x
+                          )
+                        )
+                      }
+                      className="w-28 rounded-lg border border-slate-200 px-2 py-1 font-mono dark:border-slate-700 dark:bg-slate-800"
+                    />
+                  </td>
+                  <td className="px-3 py-2 text-right">
+                    <button
+                      type="button"
+                      disabled={savingTarifId === row.id}
+                      onClick={() => handleSaveMasterTarif(row)}
+                      className="rounded-lg bg-edua-navy px-3 py-1.5 text-[11px] font-bold text-white hover:bg-edua-navy-dark disabled:opacity-50"
+                    >
+                      {savingTarifId === row.id ? '...' : 'Simpan'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-5">

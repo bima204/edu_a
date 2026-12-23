@@ -161,6 +161,7 @@ async function buildStudentPortalPayload(siswaId) {
   const [[siswa]] = await pool.query(
     `SELECT s.id, s.pengguna_id, s.nis, s.nama_lengkap, s.email, s.telepon, s.telepon_wali,
             s.asal_sekolah, s.jenjang_kelas, s.kode_akses_wali, s.status,
+            s.cohort_type, s.billing_reminder_type, s.report_frequency, s.kuota_sesi_bulanan,
             c.nama AS cabang_nama
      FROM siswa s
      LEFT JOIN cabang c ON c.id = s.cabang_id

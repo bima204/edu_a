@@ -18,6 +18,7 @@ import { TutorsPage } from '@/Page/people/TutorsPage';
 import { LeadsPage } from '@/Page/crm/LeadsPage';
 import { IntakeFormPage } from '@/Page/crm/IntakeFormPage';
 import { PublicDaftarPage } from '@/Page/crm/PublicDaftarPage';
+import { CommunicationCenterPage } from '@/Page/crm/CommunicationCenterPage';
 import { ScheduleBoardPage } from '@/Page/schedule/ScheduleBoardPage';
 import { SubstituteRequestsPage } from '@/Page/schedule/SubstituteRequestsPage';
 import { TeachingJournalPage } from '@/Page/schedule/TeachingJournalPage';
@@ -55,6 +56,7 @@ function ProtectedApp() {
         />
         <Route path="/todo" element={<TodoPage />} />
         <Route path="/leads" element={<LeadsPage />} />
+        <Route path="/communication" element={<CommunicationCenterPage />} />
         <Route path="/intake-form" element={<IntakeFormPage />} />
         <Route path="/schedule-board" element={<ScheduleBoardPage />} />
         <Route path="/substitutes" element={<SubstituteRequestsPage />} />

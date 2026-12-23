@@ -25,9 +25,12 @@ import {
   listSiswa,
   createSiswa,
   updateSiswaStatus,
+  updateSiswaPrefs,
+  bulkImportSiswa,
   deleteSiswa,
   listTutor,
   createTutor,
+  bulkImportTutor,
   setTutorAccountPassword,
   updateTutorTarif,
   toggleTutorActive,
@@ -41,6 +44,26 @@ import {
   convertProspekToSiswa,
   deleteProspek,
 } from './controllers/crmController.js';
+import {
+  listMasterTarif,
+  updateMasterTarif,
+  generateMonthlyInvoices,
+  listRombel,
+  createRombel,
+  deleteRombel,
+  listJadwalRutin,
+  createJadwalRutin,
+  generateSesiFromJadwalRutin,
+  rescheduleSesiInstance,
+  recordSesiKehadiran,
+  listMasterPayrollRates,
+  updateMasterPayrollRate,
+  getAutoPayrollRecap,
+  listWaTemplates,
+  saveWaTemplate,
+  getWaQueue,
+  logWaBlast,
+} from './controllers/operationsController.js';
 import {
   listSesi,
   createSesi,
@@ -207,11 +230,14 @@ app.get('/api/audit-logs', verifyToken, requireRoles('owner'), getAuditLogs);
 // Direktori Siswa & Tutor
 app.get('/api/siswa', verifyToken, listSiswa);
 app.post('/api/siswa', verifyToken, createSiswa);
+app.post('/api/siswa/import', verifyToken, bulkImportSiswa);
 app.patch('/api/siswa/:id/status', verifyToken, updateSiswaStatus);
+app.patch('/api/siswa/:id/prefs', verifyToken, updateSiswaPrefs);
 app.delete('/api/siswa/:id', verifyToken, deleteSiswa);
 
 app.get('/api/tutor', verifyToken, listTutor);
 app.post('/api/tutor', verifyToken, createTutor);
+app.post('/api/tutor/import', verifyToken, bulkImportTutor);
 app.post('/api/tutor/:id/account', verifyToken, setTutorAccountPassword);
 app.patch('/api/tutor/:id/tarif', verifyToken, updateTutorTarif);
 app.patch('/api/tutor/:id/toggle', verifyToken, toggleTutorActive);
@@ -335,6 +361,31 @@ app.get('/api/public/areas', async (_req, res) => {
   const [rows] = await pool.query('SELECT id, nama_area, latitude, longitude, radius_meter, keterangan FROM area_presensi ORDER BY id');
   res.json({ areas: rows });
 });
+
+// Master Tarif, Over-Session Billing, Rombel/Jadwal Rutin, Payroll Otomatis, & WA Center
+app.get('/api/master-tarif', verifyToken, listMasterTarif);
+app.put('/api/master-tarif/:id', verifyToken, updateMasterTarif);
+app.post('/api/billing/generate-monthly', verifyToken, generateMonthlyInvoices);
+
+app.get('/api/rombel', verifyToken, listRombel);
+app.post('/api/rombel', verifyToken, createRombel);
+app.delete('/api/rombel/:id', verifyToken, deleteRombel);
+
+app.get('/api/jadwal-rutin', verifyToken, listJadwalRutin);
+app.post('/api/jadwal-rutin', verifyToken, createJadwalRutin);
+app.post('/api/jadwal-rutin/generate', verifyToken, generateSesiFromJadwalRutin);
+app.patch('/api/sesi/:id/reschedule', verifyToken, rescheduleSesiInstance);
+app.post('/api/sesi/:id/kehadiran', verifyToken, recordSesiKehadiran);
+
+app.get('/api/payroll-rates', verifyToken, listMasterPayrollRates);
+app.put('/api/payroll-rates/:id', verifyToken, updateMasterPayrollRate);
+app.get('/api/payroll/auto-recap', verifyToken, getAutoPayrollRecap);
+
+app.get('/api/wa/templates', verifyToken, listWaTemplates);
+app.post('/api/wa/templates', verifyToken, saveWaTemplate);
+app.put('/api/wa/templates/:id', verifyToken, saveWaTemplate);
+app.get('/api/wa/queue', verifyToken, getWaQueue);
+app.post('/api/wa/logs', verifyToken, logWaBlast);
 
 // Production: sajikan hasil build Vite dari dist/
 const distDir = path.resolve(__dirname, '../dist');

@@ -1,7 +1,26 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { UserCheck, Plus, Search, Trash2, CheckCircle2, AlertCircle, KeyRound, X, Pencil } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  UserCheck,
+  Plus,
+  Search,
+  Trash2,
+  CheckCircle2,
+  AlertCircle,
+  KeyRound,
+  X,
+  Pencil,
+  Download,
+  Upload,
+  FileSpreadsheet,
+} from 'lucide-react';
 import { api } from '@/services/api';
 import { formatRupiah } from '@/lib/format';
+import {
+  downloadExcelFile,
+  normalizePhone,
+  parseExcelFile,
+  type ValidatedImportRow,
+} from '@/lib/excelPeople';
 
 interface Tutor {
   id: number;
@@ -12,7 +31,18 @@ interface Tutor {
   email: string | null;
   status_kepegawaian: 'tetap' | 'kontrak' | 'tidak_tetap';
   tarif_per_sesi: number;
+  cohort_type: 'LEGACY' | 'NEW';
   status_aktif: number;
+}
+
+interface ImportTutorShape {
+  nama_lengkap: string;
+  nip: string;
+  telepon: string;
+  email: string;
+  status_kepegawaian: 'tetap' | 'kontrak' | 'tidak_tetap';
+  tarif_per_sesi: number;
+  cohort_type: 'LEGACY' | 'NEW';
 }
 
 const EMP_LABEL: Record<Tutor['status_kepegawaian'], string> = {
@@ -24,6 +54,7 @@ const EMP_LABEL: Record<Tutor['status_kepegawaian'], string> = {
 export function TutorsPage() {
   const [rows, setRows] = useState<Tutor[]>([]);
   const [q, setQ] = useState('');
+  const [cohortFilter, setCohortFilter] = useState<'' | 'LEGACY' | 'NEW'>('');
   const [form, setForm] = useState({
     nama_lengkap: '',
     nip: '',
@@ -31,8 +62,12 @@ export function TutorsPage() {
     email: '',
     status_kepegawaian: 'tidak_tetap',
     tarif_per_sesi: '75000',
+    cohort_type: 'NEW' as 'LEGACY' | 'NEW',
     kata_sandi: '',
   });
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [importPreview, setImportPreview] = useState<ValidatedImportRow<ImportTutorShape>[] | null>(null);
+  const [importing, setImporting] = useState(false);
   const [accountModalTutor, setAccountModalTutor] = useState<Tutor | null>(null);
   const [accountPassword, setAccountPassword] = useState('');
   const [savingAccount, setSavingAccount] = useState(false);
@@ -49,9 +84,9 @@ export function TutorsPage() {
     setTimeout(() => setToast(null), 3500);
   };
 
-  const load = async (search = q) => {
+  const load = async (search = q, coh = cohortFilter) => {
     try {
-      const res = await api.get('/tutor', { params: { q: search } });
+      const res = await api.get('/tutor', { params: { q: search, cohort: coh } });
       setRows(res.data.tutor || []);
     } catch {
       notify('err', 'Gagal memuat data tutor.');
@@ -67,7 +102,7 @@ export function TutorsPage() {
     try {
       const res = await api.post('/tutor', form);
       notify('ok', res.data.message);
-      setForm({ nama_lengkap: '', nip: '', telepon: '', email: '', status_kepegawaian: 'tidak_tetap', tarif_per_sesi: '75000', kata_sandi: '' });
+      setForm({ nama_lengkap: '', nip: '', telepon: '', email: '', status_kepegawaian: 'tidak_tetap', tarif_per_sesi: '75000', cohort_type: 'NEW', kata_sandi: '' });
       load();
     } catch (err: unknown) {
       notify('err', (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Gagal menambah tutor.');
@@ -118,6 +153,131 @@ export function TutorsPage() {
       );
     } finally {
       setSavingTarif(false);
+    }
+  };
+
+  const handleDownloadTemplate = () => {
+    downloadExcelFile(
+      [
+        {
+          nama_lengkap: 'Contoh Tutor Lama',
+          nip: 'TTR-LEG-01',
+          telepon: '081234560099',
+          email: 'tutor.lama@edua.id',
+          status_kepegawaian: 'tetap',
+          tarif_per_sesi: 80000,
+          cohort_type: 'LEGACY',
+        },
+      ],
+      'Template_Tutor',
+      'template_import_tutor_edua.xlsx'
+    );
+  };
+
+  const handleExportExcel = () => {
+    if (rows.length === 0) {
+      notify('err', 'Tidak ada data tutor untuk diexport.');
+      return;
+    }
+    downloadExcelFile(
+      rows.map((t) => ({
+        NIP: t.nip,
+        'Nama Lengkap': t.nama_lengkap,
+        'Cohort (Lama/Baru)': t.cohort_type === 'LEGACY' ? 'LEGACY' : 'NEW',
+        'No. WhatsApp': t.telepon || '',
+        Email: t.email || '',
+        'Status Kerja': t.status_kepegawaian,
+        'Tarif / Sesi': t.tarif_per_sesi,
+        Aktif: t.status_aktif ? 'Ya' : 'Tidak',
+      })),
+      'Data_Tutor',
+      `backup_tutor_edua_${cohortFilter || 'SEMUA'}.xlsx`
+    );
+    notify('ok', `${rows.length} data tutor diexport ke Excel.`);
+  };
+
+  const handleSelectImportFile = async (file?: File) => {
+    if (!file) return;
+    try {
+      const rawRows = await parseExcelFile(file);
+      if (rawRows.length === 0) {
+        notify('err', 'File Excel kosong.');
+        return;
+      }
+
+      const existingKeys = new Set(
+        rows.map((t) => `${t.nama_lengkap.trim().toLowerCase()}|${normalizePhone(t.telepon)}`)
+      );
+      const existingNips = new Set(rows.map((t) => t.nip).filter(Boolean));
+      const seenKeys = new Set<string>();
+
+      const validated: ValidatedImportRow<ImportTutorShape>[] = rawRows.map((raw, idx) => {
+        const nama = String(raw.nama_lengkap ?? raw['Nama Lengkap'] ?? '').trim();
+        const tel = String(raw.telepon ?? raw['No. WhatsApp'] ?? '').trim();
+        const nip = String(raw.nip ?? raw.NIP ?? '').trim();
+        const phoneKey = normalizePhone(tel);
+
+        const errors: string[] = [];
+        if (!nama) errors.push('Nama kosong');
+        if (!phoneKey) errors.push('No. HP kosong');
+
+        const key = `${nama.toLowerCase()}|${phoneKey}`;
+        const isDuplicate = Boolean(
+          (nama && phoneKey && (existingKeys.has(key) || seenKeys.has(key))) ||
+            (nip && existingNips.has(nip))
+        );
+        if (isDuplicate) errors.push('Duplikat (Nama + HP / NIP)');
+        if (nama && phoneKey) seenKeys.add(key);
+
+        const cohortRaw = String(raw.cohort_type ?? raw['Cohort (Lama/Baru)'] ?? 'LEGACY')
+          .trim()
+          .toUpperCase();
+        const cohort: 'LEGACY' | 'NEW' = cohortRaw === 'NEW' ? 'NEW' : 'LEGACY';
+        const statusRaw = String(raw.status_kepegawaian ?? raw['Status Kerja'] ?? 'tidak_tetap')
+          .trim()
+          .toLowerCase();
+        const statusPeg: Tutor['status_kepegawaian'] =
+          statusRaw === 'tetap' ? 'tetap' : statusRaw === 'kontrak' ? 'kontrak' : 'tidak_tetap';
+
+        return {
+          rowNumber: idx + 2,
+          data: {
+            nama_lengkap: nama,
+            nip,
+            telepon: tel,
+            email: String(raw.email ?? raw.Email ?? '').trim(),
+            status_kepegawaian: statusPeg,
+            tarif_per_sesi: Math.max(0, Number(raw.tarif_per_sesi ?? raw['Tarif / Sesi'] ?? 0)),
+            cohort_type: cohort,
+          },
+          errors,
+          isDuplicate,
+          isValid: errors.length === 0,
+        };
+      });
+
+      setImportPreview(validated);
+    } catch {
+      notify('err', 'Gagal membaca file Excel.');
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleConfirmImport = async () => {
+    if (!importPreview) return;
+    const validRows = importPreview.filter((r) => r.isValid).map((r) => r.data);
+    if (validRows.length === 0) return;
+    setImporting(true);
+    try {
+      const res = await api.post('/tutor/import', { rows: validRows });
+      notify('ok', res.data.message);
+      setImportPreview(null);
+      load();
+    } catch {
+      notify('err', 'Gagal import data tutor.');
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -202,6 +362,14 @@ export function TutorsPage() {
             />
           </div>
           <select
+            value={form.cohort_type}
+            onChange={(e) => setForm({ ...form, cohort_type: e.target.value as 'LEGACY' | 'NEW' })}
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold outline-none dark:border-slate-700 dark:bg-slate-800"
+          >
+            <option value="NEW">Tutor Baru</option>
+            <option value="LEGACY">Tutor Lama (Legacy)</option>
+          </select>
+          <select
             value={form.status_kepegawaian}
             onChange={(e) => setForm({ ...form, status_kepegawaian: e.target.value })}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold outline-none dark:border-slate-700 dark:bg-slate-800"
@@ -233,6 +401,65 @@ export function TutorsPage() {
         </form>
 
         <div className="space-y-3 lg:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { key: '' as const, label: 'Semua' },
+                { key: 'LEGACY' as const, label: 'Tutor Lama' },
+                { key: 'NEW' as const, label: 'Tutor Baru' },
+              ].map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => {
+                    setCohortFilter(tab.key);
+                    load(q, tab.key);
+                  }}
+                  className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                    cohortFilter === tab.key
+                      ? 'bg-edua-navy text-white'
+                      : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleDownloadTemplate}
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                Template
+              </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1 rounded-xl border border-edua-navy/25 bg-edua-navy-soft px-2.5 py-1.5 text-[11px] font-bold text-edua-navy hover:bg-edua-navy hover:text-white"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                Import
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                onChange={(e) => handleSelectImportFile(e.target.files?.[0])}
+              />
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-700"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export
+              </button>
+            </div>
+          </div>
+
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -240,7 +467,7 @@ export function TutorsPage() {
               value={q}
               onChange={(e) => {
                 setQ(e.target.value);
-                load(e.target.value);
+                load(e.target.value, cohortFilter);
               }}
               className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-edua-navy dark:border-slate-700 dark:bg-slate-900"
             />
@@ -268,7 +495,18 @@ export function TutorsPage() {
                   rows.map((t) => (
                     <tr key={t.id}>
                       <td className="px-4 py-3">
-                        <div className="font-semibold">{t.nama_lengkap}</div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-semibold">{t.nama_lengkap}</span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              t.cohort_type === 'LEGACY'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-blue-100 text-blue-800'
+                            }`}
+                          >
+                            {t.cohort_type === 'LEGACY' ? 'LAMA' : 'BARU'}
+                          </span>
+                        </div>
                         <div className="font-mono text-[11px] text-slate-400">
                           {t.nip} {t.telepon ? `• ${t.telepon}` : ''}
                         </div>
@@ -451,6 +689,69 @@ export function TutorsPage() {
               {savingTarif ? 'Menyimpan...' : 'Simpan Besaran Gaji'}
             </button>
           </form>
+        </div>
+      )}
+
+      {importPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="flex max-h-[85vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-xl dark:bg-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+              <div>
+                <h3 className="text-base font-extrabold">Preview &amp; Validasi Import Excel Tutor</h3>
+                <p className="text-xs text-slate-500">
+                  Valid: <strong className="text-emerald-600">{importPreview.filter((r) => r.isValid).length}</strong> ·
+                  Dilewati (kosong/duplikat):{' '}
+                  <strong className="text-edua-red">{importPreview.filter((r) => !r.isValid).length}</strong>
+                </p>
+              </div>
+              <button onClick={() => setImportPreview(null)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-auto p-4">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-[11px] uppercase text-slate-500 dark:bg-slate-800">
+                  <tr>
+                    <th className="px-3 py-2">Baris</th>
+                    <th className="px-3 py-2">Nama</th>
+                    <th className="px-3 py-2">No. HP</th>
+                    <th className="px-3 py-2">Cohort</th>
+                    <th className="px-3 py-2">Status Validasi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {importPreview.map((r) => (
+                    <tr key={r.rowNumber} className={r.isValid ? '' : 'bg-red-50/70 dark:bg-red-950/30'}>
+                      <td className="px-3 py-2 font-mono">{r.rowNumber}</td>
+                      <td className="px-3 py-2 font-semibold">{r.data.nama_lengkap || <span className="text-red-600">(Kosong)</span>}</td>
+                      <td className="px-3 py-2 font-mono">{r.data.telepon || <span className="text-red-600">(Kosong)</span>}</td>
+                      <td className="px-3 py-2">{r.data.cohort_type}</td>
+                      <td className="px-3 py-2">
+                        {r.isValid ? (
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-700">Siap Import</span>
+                        ) : (
+                          <span className="rounded-full bg-red-100 px-2 py-0.5 font-bold text-red-700">{r.errors.join(', ')}</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-3 dark:border-slate-800">
+              <button type="button" onClick={() => setImportPreview(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold">
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={importing || importPreview.filter((r) => r.isValid).length === 0}
+                onClick={handleConfirmImport}
+                className="rounded-xl bg-edua-navy px-4 py-2 text-xs font-bold text-white hover:bg-edua-navy-dark disabled:opacity-50"
+              >
+                {importing ? 'Mengimport...' : `Import ${importPreview.filter((r) => r.isValid).length} Baris Valid`}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

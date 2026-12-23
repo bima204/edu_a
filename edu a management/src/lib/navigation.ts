@@ -28,6 +28,7 @@ export const NAV_GROUPS: NavGroup[] = [
     groupEn: 'CRM & Marketing',
     items: [
       { labelId: 'Leads Pipeline', labelEn: 'Leads Pipeline', path: '/leads', icon: 'TrendingUp', phase: 'Fase 2' },
+      { labelId: 'Komunikasi Ortu (WA)', labelEn: 'Parent WA Center', path: '/communication', icon: 'MessageCircle', phase: 'Fase 5' },
       { labelId: 'Intake Form Publik', labelEn: 'Public Intake Form', path: '/intake-form', icon: 'FileText', phase: 'Fase 2' },
     ],
   },

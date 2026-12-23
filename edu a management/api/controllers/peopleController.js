@@ -15,6 +15,7 @@ export async function listSiswa(req, res) {
   try {
     const q = String(req.query.q || '').trim();
     const status = String(req.query.status || '').trim();
+    const cohort = String(req.query.cohort || '').trim().toUpperCase();
     const params = [];
     const clauses = [];
 
@@ -23,19 +24,24 @@ export async function listSiswa(req, res) {
       params.push(req.activeBranchId);
     }
     if (q) {
-      clauses.push('(nama_lengkap LIKE ? OR nis LIKE ? OR telepon LIKE ? OR asal_sekolah LIKE ?)');
+      clauses.push('(nama_lengkap LIKE ? OR nis LIKE ? OR telepon LIKE ? OR telepon_wali LIKE ? OR asal_sekolah LIKE ?)');
       const like = `%${q}%`;
-      params.push(like, like, like, like);
+      params.push(like, like, like, like, like);
     }
     if (status) {
       clauses.push('status = ?');
       params.push(status);
     }
+    if (cohort === 'LEGACY' || cohort === 'NEW') {
+      clauses.push('cohort_type = ?');
+      params.push(cohort);
+    }
 
     const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
     const [rows] = await pool.query(
       `SELECT id, nis, nama_lengkap, telepon, telepon_wali, email, asal_sekolah, jenjang_kelas,
-              kode_akses_wali, status, dibuat_pada
+              kode_akses_wali, status, cohort_type, is_legacy, billing_reminder_type,
+              report_frequency, tipe_kelas_utama, kuota_sesi_bulanan, dibuat_pada
        FROM siswa ${where} ORDER BY id DESC`,
       params
     );
@@ -47,7 +53,21 @@ export async function listSiswa(req, res) {
 }
 
 export async function createSiswa(req, res) {
-  const { nama_lengkap, nis, telepon, telepon_wali, email, asal_sekolah, jenjang_kelas, status } = req.body || {};
+  const {
+    nama_lengkap,
+    nis,
+    telepon,
+    telepon_wali,
+    email,
+    asal_sekolah,
+    jenjang_kelas,
+    status,
+    cohort_type,
+    billing_reminder_type,
+    report_frequency,
+    tipe_kelas_utama,
+    kuota_sesi_bulanan,
+  } = req.body || {};
   if (!nama_lengkap || !nama_lengkap.trim()) {
     return res.status(400).json({ message: 'Nama lengkap siswa wajib diisi.' });
   }
@@ -56,10 +76,20 @@ export async function createSiswa(req, res) {
     const cabangId = await getCabangId(req);
     const finalNis = (nis && nis.trim()) || `EDU-${Date.now().toString().slice(-6)}`;
     const kodeWali = String(Math.floor(100000 + Math.random() * 900000));
+    const finalCohort = cohort_type === 'LEGACY' ? 'LEGACY' : 'NEW';
+    const isLegacy = finalCohort === 'LEGACY' ? 1 : 0;
+    const reminderType = ['AWAL_BULAN', 'AKHIR_BULAN', 'MANUAL'].includes(billing_reminder_type)
+      ? billing_reminder_type
+      : 'AWAL_BULAN';
+    const reportFreq = ['MINGGUAN', 'PER_SEMESTER'].includes(report_frequency)
+      ? report_frequency
+      : 'MINGGUAN';
+    const tipeKelas = ['REGULER', 'PRIVATE'].includes(tipe_kelas_utama) ? tipe_kelas_utama : 'REGULER';
+    const kuota = Math.max(1, Number(kuota_sesi_bulanan || 8));
 
     const [result] = await pool.query(
-      `INSERT INTO siswa (cabang_id, nis, nama_lengkap, telepon, telepon_wali, email, asal_sekolah, jenjang_kelas, kode_akses_wali, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO siswa (cabang_id, nis, nama_lengkap, telepon, telepon_wali, email, asal_sekolah, jenjang_kelas, kode_akses_wali, status, cohort_type, is_legacy, billing_reminder_type, report_frequency, tipe_kelas_utama, kuota_sesi_bulanan)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         cabangId,
         finalNis,
@@ -71,6 +101,12 @@ export async function createSiswa(req, res) {
         jenjang_kelas || null,
         kodeWali,
         status || 'aktif',
+        finalCohort,
+        isLegacy,
+        reminderType,
+        reportFreq,
+        tipeKelas,
+        kuota,
       ]
     );
 
@@ -145,10 +181,160 @@ export async function deleteSiswa(req, res) {
   }
 }
 
+export async function updateSiswaPrefs(req, res) {
+  const id = Number(req.params.id);
+  const {
+    cohort_type,
+    billing_reminder_type,
+    report_frequency,
+    tipe_kelas_utama,
+    kuota_sesi_bulanan,
+    jenjang_kelas,
+    telepon_wali,
+  } = req.body || {};
+
+  try {
+    const [[row]] = await pool.query('SELECT * FROM siswa WHERE id = ? LIMIT 1', [id]);
+    if (!row) return res.status(404).json({ message: 'Siswa tidak ditemukan.' });
+
+    const nextCohort = ['LEGACY', 'NEW'].includes(cohort_type) ? cohort_type : row.cohort_type;
+    const nextReminder = ['AWAL_BULAN', 'AKHIR_BULAN', 'MANUAL'].includes(billing_reminder_type)
+      ? billing_reminder_type
+      : row.billing_reminder_type;
+    const nextReport = ['MINGGUAN', 'PER_SEMESTER'].includes(report_frequency)
+      ? report_frequency
+      : row.report_frequency;
+    const nextTipe = ['REGULER', 'PRIVATE'].includes(tipe_kelas_utama)
+      ? tipe_kelas_utama
+      : row.tipe_kelas_utama;
+    const nextKuota = kuota_sesi_bulanan !== undefined ? Math.max(1, Number(kuota_sesi_bulanan)) : row.kuota_sesi_bulanan;
+
+    await pool.query(
+      `UPDATE siswa
+       SET cohort_type = ?, is_legacy = ?, billing_reminder_type = ?, report_frequency = ?,
+           tipe_kelas_utama = ?, kuota_sesi_bulanan = ?,
+           jenjang_kelas = COALESCE(NULLIF(?, ''), jenjang_kelas),
+           telepon_wali = COALESCE(NULLIF(?, ''), telepon_wali)
+       WHERE id = ?`,
+      [
+        nextCohort,
+        nextCohort === 'LEGACY' ? 1 : 0,
+        nextReminder,
+        nextReport,
+        nextTipe,
+        nextKuota,
+        jenjang_kelas || '',
+        telepon_wali || '',
+        id,
+      ]
+    );
+
+    return res.json({ message: 'Preferensi & cohort siswa diperbarui.' });
+  } catch (err) {
+    console.error('[SISWA] updatePrefs:', err);
+    return res.status(500).json({ message: 'Gagal memperbarui preferensi siswa.' });
+  }
+}
+
+export async function bulkImportSiswa(req, res) {
+  const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
+  if (rows.length === 0) {
+    return res.status(400).json({ message: 'Tidak ada baris data siswa untuk diimport.' });
+  }
+
+  const conn = await pool.getConnection();
+  try {
+    const cabangId = await getCabangId(req);
+    const [existingRows] = await conn.query(
+      'SELECT LOWER(nama_lengkap) AS nama_l, COALESCE(telepon_wali, "") AS tel_w, COALESCE(telepon, "") AS tel_s FROM siswa WHERE cabang_id = ?',
+      [cabangId]
+    );
+    const existingKeys = new Set(
+      existingRows.map((r) => `${r.nama_l.trim()}|${(r.tel_w || r.tel_s).replace(/\D/g, '')}`)
+    );
+
+    let imported = 0;
+    const skipped = [];
+
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i] || {};
+      const nama = String(r.nama_lengkap || '').trim();
+      const telWali = String(r.telepon_wali || '').trim();
+      const telSiswa = String(r.telepon || '').trim();
+      const cleanPhone = (telWali || telSiswa).replace(/\D/g, '');
+
+      if (!nama || !cleanPhone) {
+        skipped.push({ row: i + 1, nama: nama || '(Kosong)', reason: 'Nama atau No. HP Ortu/Siswa kosong' });
+        continue;
+      }
+
+      const key = `${nama.toLowerCase()}|${cleanPhone}`;
+      if (existingKeys.has(key)) {
+        skipped.push({ row: i + 1, nama, reason: 'Duplikat (Nama + No. HP sudah terdaftar)' });
+        continue;
+      }
+      existingKeys.add(key);
+
+      const cohort = String(r.cohort_type || 'LEGACY').toUpperCase() === 'NEW' ? 'NEW' : 'LEGACY';
+      const reminder = ['AWAL_BULAN', 'AKHIR_BULAN', 'MANUAL'].includes(String(r.billing_reminder_type || '').toUpperCase())
+        ? String(r.billing_reminder_type).toUpperCase()
+        : 'AWAL_BULAN';
+      const reportFreq = ['MINGGUAN', 'PER_SEMESTER'].includes(String(r.report_frequency || '').toUpperCase())
+        ? String(r.report_frequency).toUpperCase()
+        : 'MINGGUAN';
+      const tipeKelas = ['REGULER', 'PRIVATE'].includes(String(r.tipe_kelas_utama || '').toUpperCase())
+        ? String(r.tipe_kelas_utama).toUpperCase()
+        : 'REGULER';
+      const kuota = Math.max(1, Number(r.kuota_sesi_bulanan || 8));
+      const finalNis = String(r.nis || '').trim() || `EDU-${Date.now().toString().slice(-5)}${String(i).padStart(2, '0')}`;
+      const kodeWali = String(Math.floor(100000 + Math.random() * 900000));
+
+      await conn.query(
+        `INSERT INTO siswa (cabang_id, nis, nama_lengkap, telepon, telepon_wali, email, asal_sekolah, jenjang_kelas, kode_akses_wali, status, cohort_type, is_legacy, billing_reminder_type, report_frequency, tipe_kelas_utama, kuota_sesi_bulanan)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'aktif', ?, ?, ?, ?, ?, ?)`,
+        [
+          cabangId,
+          finalNis,
+          nama,
+          telSiswa || null,
+          telWali || telSiswa || null,
+          r.email ? String(r.email).trim() : null,
+          r.asal_sekolah ? String(r.asal_sekolah).trim() : null,
+          r.jenjang_kelas ? String(r.jenjang_kelas).trim() : null,
+          kodeWali,
+          cohort,
+          cohort === 'LEGACY' ? 1 : 0,
+          reminder,
+          reportFreq,
+          tipeKelas,
+          kuota,
+        ]
+      );
+      imported++;
+    }
+
+    await recordAuditLog({
+      req,
+      modul: 'siswa',
+      aksi: 'IMPORT_EXCEL',
+      tipeEntitas: 'siswa',
+      keterangan: `Import Excel siswa: ${imported} berhasil, ${skipped.length} dilewati.`,
+    });
+
+    return res.json({ imported, skipped, message: `${imported} siswa berhasil diimport (${skipped.length} dilewati).` });
+  } catch (err) {
+    console.error('[SISWA] bulkImport:', err);
+    return res.status(500).json({ message: 'Gagal memproses import Excel siswa.' });
+  } finally {
+    conn.release();
+  }
+}
+
 // --- TUTOR ---
 export async function listTutor(req, res) {
   try {
     const q = String(req.query.q || '').trim();
+    const cohort = String(req.query.cohort || '').trim().toUpperCase();
     const params = [];
     const clauses = [];
     if (req.activeBranchId) {
@@ -160,10 +346,14 @@ export async function listTutor(req, res) {
       const like = `%${q}%`;
       params.push(like, like, like, like);
     }
+    if (cohort === 'LEGACY' || cohort === 'NEW') {
+      clauses.push('cohort_type = ?');
+      params.push(cohort);
+    }
     const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
 
     const [rows] = await pool.query(
-      `SELECT id, pengguna_id, nip, nama_lengkap, telepon, email, status_kepegawaian, tarif_per_sesi, status_aktif, dibuat_pada
+      `SELECT id, pengguna_id, nip, nama_lengkap, telepon, email, status_kepegawaian, tarif_per_sesi, cohort_type, is_legacy, status_aktif, dibuat_pada
        FROM tutor ${where} ORDER BY id DESC`,
       params
     );
@@ -184,7 +374,7 @@ async function ensureTutorRole(conn) {
 }
 
 export async function createTutor(req, res) {
-  const { nama_lengkap, nip, telepon, email, status_kepegawaian, tarif_per_sesi, kata_sandi } = req.body || {};
+  const { nama_lengkap, nip, telepon, email, status_kepegawaian, tarif_per_sesi, kata_sandi, cohort_type } = req.body || {};
   if (!nama_lengkap || !nama_lengkap.trim()) {
     return res.status(400).json({ message: 'Nama lengkap tutor wajib diisi.' });
   }
@@ -208,6 +398,8 @@ export async function createTutor(req, res) {
       ? status_kepegawaian
       : 'tidak_tetap';
     const cleanEmail = email ? String(email).trim().toLowerCase() : null;
+    const finalCohort = cohort_type === 'LEGACY' ? 'LEGACY' : 'NEW';
+    const isLegacy = finalCohort === 'LEGACY' ? 1 : 0;
 
     let penggunaId = null;
     if (plainPass) {
@@ -228,9 +420,9 @@ export async function createTutor(req, res) {
     }
 
     const [result] = await conn.query(
-      `INSERT INTO tutor (cabang_id, pengguna_id, nip, nama_lengkap, telepon, email, status_kepegawaian, tarif_per_sesi, status_aktif)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-      [cabangId, penggunaId, finalNip, nama_lengkap.trim(), telepon || null, cleanEmail, statusPegawai, tarif]
+      `INSERT INTO tutor (cabang_id, pengguna_id, nip, nama_lengkap, telepon, email, status_kepegawaian, tarif_per_sesi, cohort_type, is_legacy, status_aktif)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+      [cabangId, penggunaId, finalNip, nama_lengkap.trim(), telepon || null, cleanEmail, statusPegawai, tarif, finalCohort, isLegacy]
     );
     await conn.commit();
 
@@ -348,10 +540,13 @@ export async function updateTutorTarif(req, res) {
     const nextStatus = ['tetap', 'kontrak', 'tidak_tetap'].includes(statusPegawai)
       ? statusPegawai
       : tutor.status_kepegawaian;
+    const nextCohort = ['LEGACY', 'NEW'].includes(req.body?.cohort_type)
+      ? req.body.cohort_type
+      : tutor.cohort_type;
 
     await conn.query(
-      'UPDATE tutor SET tarif_per_sesi = ?, status_kepegawaian = ? WHERE id = ?',
-      [tarif, nextStatus, tutorId]
+      'UPDATE tutor SET tarif_per_sesi = ?, status_kepegawaian = ?, cohort_type = ?, is_legacy = ? WHERE id = ?',
+      [tarif, nextStatus, nextCohort, nextCohort === 'LEGACY' ? 1 : 0, tutorId]
     );
 
     let updatedSessions = 0;
@@ -431,5 +626,87 @@ export async function deleteTutor(req, res) {
     return res.json({ message: 'Tutor berhasil dihapus.' });
   } catch (err) {
     return res.status(500).json({ message: 'Tutor masih terkait jadwal mengajar sehingga tidak dapat dihapus.' });
+  }
+}
+
+export async function bulkImportTutor(req, res) {
+  const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
+  if (rows.length === 0) {
+    return res.status(400).json({ message: 'Tidak ada baris data tutor untuk diimport.' });
+  }
+
+  const conn = await pool.getConnection();
+  try {
+    const cabangId = await getCabangId(req);
+    const [existingRows] = await conn.query(
+      'SELECT LOWER(nama_lengkap) AS nama_l, COALESCE(telepon, "") AS tel, COALESCE(LOWER(email), "") AS em, COALESCE(nip, "") AS nip FROM tutor WHERE cabang_id = ?',
+      [cabangId]
+    );
+    const existingKeys = new Set(
+      existingRows.map((r) => `${r.nama_l.trim()}|${r.tel.replace(/\D/g, '')}`)
+    );
+    const existingNips = new Set(existingRows.map((r) => r.nip).filter(Boolean));
+
+    let imported = 0;
+    const skipped = [];
+
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i] || {};
+      const nama = String(r.nama_lengkap || '').trim();
+      const tel = String(r.telepon || '').trim();
+      const cleanPhone = tel.replace(/\D/g, '');
+      const nip = String(r.nip || '').trim() || `TTR-${Date.now().toString().slice(-4)}${String(i).padStart(2, '0')}`;
+
+      if (!nama || !cleanPhone) {
+        skipped.push({ row: i + 1, nama: nama || '(Kosong)', reason: 'Nama lengkap atau No. HP tutor kosong' });
+        continue;
+      }
+
+      const key = `${nama.toLowerCase()}|${cleanPhone}`;
+      if (existingKeys.has(key) || existingNips.has(nip)) {
+        skipped.push({ row: i + 1, nama, reason: 'Duplikat (Nama + No. HP atau NIP sudah terdaftar)' });
+        continue;
+      }
+      existingKeys.add(key);
+      existingNips.add(nip);
+
+      const cohort = String(r.cohort_type || 'LEGACY').toUpperCase() === 'NEW' ? 'NEW' : 'LEGACY';
+      const statusPeg = ['tetap', 'kontrak', 'tidak_tetap'].includes(String(r.status_kepegawaian || '').toLowerCase())
+        ? String(r.status_kepegawaian).toLowerCase()
+        : 'tidak_tetap';
+      const tarif = Math.max(0, Number(r.tarif_per_sesi || 0));
+
+      await conn.query(
+        `INSERT INTO tutor (cabang_id, nip, nama_lengkap, telepon, email, status_kepegawaian, tarif_per_sesi, cohort_type, is_legacy, status_aktif)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        [
+          cabangId,
+          nip,
+          nama,
+          tel,
+          r.email ? String(r.email).trim().toLowerCase() : null,
+          statusPeg,
+          tarif,
+          cohort,
+          cohort === 'LEGACY' ? 1 : 0,
+        ]
+      );
+      imported++;
+    }
+
+    await recordAuditLog({
+      req,
+      modul: 'tutor',
+      aksi: 'IMPORT_EXCEL',
+      tipeEntitas: 'tutor',
+      keterangan: `Import Excel tutor: ${imported} berhasil, ${skipped.length} dilewati.`,
+    });
+
+    return res.json({ imported, skipped, message: `${imported} tutor berhasil diimport (${skipped.length} dilewati).` });
+  } catch (err) {
+    console.error('[TUTOR] bulkImport:', err);
+    return res.status(500).json({ message: 'Gagal memproses import Excel tutor.' });
+  } finally {
+    conn.release();
   }
 }
