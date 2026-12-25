@@ -1,0 +1,1 @@
+import{j as a}from"./index-Dbw5Trx8.js";const c="/assets/logo-edua-BwF5VMDG.png",m={sm:"h-9",md:"h-11",lg:"h-16",xl:"h-24"};function d({logoUrl:s,size:t="md",brandName:n="EduA Indonesia",className:o=""}){const e=s&&s.trim().length>0?s:c;return a.jsx("img",{src:e,alt:n,className:`${m[t]} w-auto object-contain select-none ${o}`})}export{d as E};
