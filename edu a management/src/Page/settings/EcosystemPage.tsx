@@ -36,6 +36,7 @@ interface CabangRow {
   nama: string;
   alamat: string | null;
   telepon: string | null;
+  status_aktif?: number;
 }
 
 interface OnlinePaymentRow {
@@ -386,6 +387,20 @@ export function EcosystemPage() {
         'err',
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
           'Gagal menambah cabang.'
+      );
+    }
+  };
+
+  const toggleCabangStatus = async (c: CabangRow) => {
+    try {
+      const res = await api.patch(`/cabang/${c.id}/status`);
+      notify('ok', res.data.message);
+      loadCabang();
+    } catch (err: unknown) {
+      notify(
+        'err',
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+          'Gagal mengubah status cabang.'
       );
     }
   };
@@ -1196,21 +1211,50 @@ export function EcosystemPage() {
                   <th className="px-4 py-3">Kode</th>
                   <th className="px-4 py-3">Nama Cabang</th>
                   <th className="px-4 py-3">WA CS / Alamat</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {cabang.map((c) => (
-                  <tr key={c.id}>
-                    <td className="px-4 py-3 font-mono text-xs font-bold text-edua-navy dark:text-blue-300">
-                      {c.kode}
-                    </td>
-                    <td className="px-4 py-3 font-semibold">{c.nama}</td>
-                    <td className="px-4 py-3 text-xs text-slate-500">
-                      <div>{c.telepon || '-'}</div>
-                      <div>{c.alamat || ''}</div>
-                    </td>
-                  </tr>
-                ))}
+                {cabang.map((c) => {
+                  const isActive = c.status_aktif !== 0;
+                  return (
+                    <tr key={c.id} className={isActive ? '' : 'opacity-65'}>
+                      <td className="px-4 py-3 font-mono text-xs font-bold text-edua-navy dark:text-blue-300">
+                        {c.kode}
+                      </td>
+                      <td className="px-4 py-3 font-semibold">{c.nama}</td>
+                      <td className="px-4 py-3 text-xs text-slate-500">
+                        <div>{c.telepon || '-'}</div>
+                        <div>{c.alamat || ''}</div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                            isActive
+                              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                              : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                          }`}
+                        >
+                          {isActive ? 'Aktif' : 'Nonaktif'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => toggleCabangStatus(c)}
+                          className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                            isActive
+                              ? 'border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300'
+                              : 'border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300'
+                          }`}
+                        >
+                          {isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -12,8 +12,11 @@ import {
   Download,
   Upload,
   FileSpreadsheet,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { api } from '@/services/api';
+import { RupiahInput } from '@/components/RupiahInput';
 import { formatRupiah } from '@/lib/format';
 import {
   downloadExcelFile,
@@ -69,7 +72,9 @@ export function TutorsPage() {
   const [importPreview, setImportPreview] = useState<ValidatedImportRow<ImportTutorShape>[] | null>(null);
   const [importing, setImporting] = useState(false);
   const [accountModalTutor, setAccountModalTutor] = useState<Tutor | null>(null);
+  const [accountUsername, setAccountUsername] = useState('');
   const [accountPassword, setAccountPassword] = useState('');
+  const [showAccountPass, setShowAccountPass] = useState(false);
   const [savingAccount, setSavingAccount] = useState(false);
 
   const [editTarifTutor, setEditTarifTutor] = useState<Tutor | null>(null);
@@ -77,6 +82,7 @@ export function TutorsPage() {
   const [tarifStatus, setTarifStatus] = useState<Tutor['status_kepegawaian']>('tidak_tetap');
   const [applyToScheduled, setApplyToScheduled] = useState(true);
   const [savingTarif, setSavingTarif] = useState(false);
+  const [showPass, setShowPass] = useState(false);
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
 
   const notify = (type: 'ok' | 'err', msg: string) => {
@@ -115,10 +121,12 @@ export function TutorsPage() {
     setSavingAccount(true);
     try {
       const res = await api.post(`/tutor/${accountModalTutor.id}/account`, {
-        kata_sandi: accountPassword,
+        email: accountUsername.trim(),
+        kata_sandi: accountPassword.trim() || undefined,
       });
       notify('ok', res.data.message);
       setAccountModalTutor(null);
+      setAccountUsername('');
       setAccountPassword('');
       load();
     } catch (err: unknown) {
@@ -378,23 +386,31 @@ export function TutorsPage() {
             <option value="kontrak">Tutor Kontrak</option>
             <option value="tidak_tetap">Tutor Tidak Tetap / Freelance</option>
           </select>
-          <input
-            type="number"
-            min={0}
+          <RupiahInput
             required
             placeholder="Tarif per Sesi (Rp)"
             value={form.tarif_per_sesi}
-            onChange={(e) => setForm({ ...form, tarif_per_sesi: e.target.value })}
+            onValueChange={(v) => setForm({ ...form, tarif_per_sesi: v })}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm outline-none focus:border-edua-navy dark:border-slate-700 dark:bg-slate-800"
           />
-          <input
-            type="password"
-            minLength={6}
-            placeholder="Kata Sandi Portal Tutor (opsional, min. 6)"
-            value={form.kata_sandi}
-            onChange={(e) => setForm({ ...form, kata_sandi: e.target.value })}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none focus:border-edua-navy dark:border-slate-700 dark:bg-slate-800"
-          />
+          <div className="relative">
+            <input
+              type={showPass ? 'text' : 'password'}
+              minLength={6}
+              placeholder="Kata Sandi Portal Tutor (opsional, min. 6)"
+              value={form.kata_sandi}
+              onChange={(e) => setForm({ ...form, kata_sandi: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-3 pr-9 text-xs outline-none focus:border-edua-navy dark:border-slate-700 dark:bg-slate-800"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPass((v) => !v)}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              title={showPass ? 'Sembunyikan sandi' : 'Lihat sandi'}
+            >
+              {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
           <button className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-edua-navy py-2.5 text-xs font-bold text-white hover:bg-edua-navy-dark">
             <Plus className="h-3.5 w-3.5" /> Simpan Tutor
           </button>
@@ -549,17 +565,15 @@ export function TutorsPage() {
                             type="button"
                             onClick={() => {
                               setAccountModalTutor(t);
+                              setAccountUsername(t.email || `${t.nip.toLowerCase()}@edua.local`);
                               setAccountPassword('');
+                              setShowAccountPass(false);
                             }}
-                            title={t.pengguna_id ? 'Reset Kata Sandi Portal' : 'Buat Akun Portal Tutor'}
-                            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold ${
-                              t.pengguna_id
-                                ? 'bg-blue-50 text-blue-700 hover:bg-blue-100'
-                                : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
-                            }`}
+                            title="Kelola Akun (Username & Kata Sandi)"
+                            className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100"
                           >
                             <KeyRound className="h-3.5 w-3.5" />
-                            <span>{t.pengguna_id ? 'Reset PW' : 'Buat Akun'}</span>
+                            <span>Edit Akun</span>
                           </button>
                           <button onClick={() => handleDelete(t.id)} className="rounded-lg p-1.5 text-edua-red hover:bg-edua-red-soft">
                             <Trash2 className="h-4 w-4" />
@@ -581,9 +595,7 @@ export function TutorsPage() {
             className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-extrabold">
-                {accountModalTutor.pengguna_id ? 'Reset Kata Sandi Tutor' : 'Buat Akun Portal Tutor'}
-              </h3>
+              <h3 className="text-sm font-extrabold">Kelola Akun Portal Tutor</h3>
               <button
                 type="button"
                 onClick={() => setAccountModalTutor(null)}
@@ -594,30 +606,49 @@ export function TutorsPage() {
             </div>
             <div className="rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-800">
               <div className="font-bold">{accountModalTutor.nama_lengkap}</div>
-              <div className="mt-0.5 text-slate-500">
-                Username Login: <strong>{accountModalTutor.email || accountModalTutor.nip}</strong>
-              </div>
+              <div className="mt-0.5 text-slate-500">NIP: {accountModalTutor.nip}</div>
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-600">
-                Kata Sandi Baru (min. 6 karakter)
+                Username / Email Login *
               </label>
               <input
-                type="password"
+                type="text"
                 required
-                minLength={6}
-                value={accountPassword}
-                onChange={(e) => setAccountPassword(e.target.value)}
-                placeholder="Masukkan kata sandi tutor"
+                value={accountUsername}
+                onChange={(e) => setAccountUsername(e.target.value)}
+                placeholder="email@edua.id atau username"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-edua-navy dark:border-slate-700 dark:bg-slate-800"
               />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">
+                Kata Sandi Baru (kosongkan jika tidak diubah)
+              </label>
+              <div className="relative">
+                <input
+                  type={showAccountPass ? 'text' : 'password'}
+                  minLength={6}
+                  value={accountPassword}
+                  onChange={(e) => setAccountPassword(e.target.value)}
+                  placeholder="Min. 6 karakter"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-3 pr-9 text-sm outline-none focus:border-edua-navy dark:border-slate-700 dark:bg-slate-800"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowAccountPass((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  {showAccountPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
             <button
               type="submit"
               disabled={savingAccount}
               className="w-full rounded-xl bg-edua-navy py-2.5 text-xs font-bold text-white hover:bg-edua-navy-dark disabled:opacity-60"
             >
-              {savingAccount ? 'Menyimpan...' : 'Simpan Akun Tutor'}
+              {savingAccount ? 'Menyimpan...' : 'Simpan Perubahan Akun'}
             </button>
           </form>
         </div>
@@ -649,12 +680,10 @@ export function TutorsPage() {
               <label className="mb-1 block text-xs font-semibold text-slate-600">
                 Tarif Baru per Sesi (Rp)
               </label>
-              <input
-                type="number"
-                min={0}
+              <RupiahInput
                 required
                 value={tarifValue}
-                onChange={(e) => setTarifValue(e.target.value)}
+                onValueChange={setTarifValue}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm outline-none focus:border-edua-navy dark:border-slate-700 dark:bg-slate-800"
               />
             </div>

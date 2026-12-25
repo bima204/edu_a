@@ -81,7 +81,7 @@ export const translations: Translations = {
   quitPasswordSub: { id: 'Sandi darurat layar ujian SEB', en: 'Emergency password for SEB exam screen' },
   quitPasswordPlaceholder: { id: 'Masukkan password keluar SEB', en: 'Enter SEB quit password' },
   quitPasswordHint: { 
-    id: 'Digunakan oleh dosen pengawas untuk membuka kunci layar SEB peserta jika terjadi kendala teknis (tombol pintas Ctrl + Q).', 
+    id: 'Digunakan oleh pengawas untuk membuka kunci layar SEB peserta jika terjadi kendala teknis (tombol pintas Ctrl + Q).', 
     en: 'Used by the proctor to unlock the student SEB lock screen during technical issues (keyboard shortcut Ctrl + Q).' 
   },
   sebConfigFileTitle: { id: 'Berkas Konfigurasi Klien Laboratorium (.seb)', en: 'Lab Client Configuration File (.seb)' },

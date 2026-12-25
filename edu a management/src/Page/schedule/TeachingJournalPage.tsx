@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BookOpen, CheckCircle2, AlertCircle, Save } from 'lucide-react';
 import { api } from '@/services/api';
+import { PaginationBar } from '@/components/PaginationBar';
 import { formatDateID, formatTime24 } from '@/lib/format';
 
 interface SesiJurnal {
@@ -16,6 +17,7 @@ interface SesiJurnal {
 
 export function TeachingJournalPage() {
   const [rows, setRows] = useState<SesiJurnal[]>([]);
+  const [page, setPage] = useState(1);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
 
@@ -83,7 +85,7 @@ export function TeachingJournalPage() {
         </div>
       ) : (
         <div className="grid gap-4">
-          {rows.map((s) => (
+          {rows.slice((page - 1) * 10, page * 10).map((s) => (
             <div key={s.id} className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -123,6 +125,9 @@ export function TeachingJournalPage() {
               </div>
             </div>
           ))}
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <PaginationBar page={page} totalItems={rows.length} onPageChange={setPage} label="sesi" />
+          </div>
         </div>
       )}
     </div>

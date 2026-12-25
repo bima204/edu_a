@@ -8,4 +8,5 @@ ngrok.exe
 .DS_Store
 Thumbs.db
 wa_auth/
+deploy-zips/
 edu a exam/api/static/proctoring/

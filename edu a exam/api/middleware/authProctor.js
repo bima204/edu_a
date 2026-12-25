@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 
 /**
- * Middleware untuk memverifikasi JWT Token khusus Dosen Pengawas/Administrator.
+ * Middleware untuk memverifikasi JWT Token khusus Pengawas/Administrator.
  */
 export function verifyProctorToken(req, res, next) {
   const authHeader = req.headers.authorization;

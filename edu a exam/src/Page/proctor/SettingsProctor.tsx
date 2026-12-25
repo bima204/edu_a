@@ -66,12 +66,12 @@ export const SettingsProctor: React.FC = () => {
   const [proctorInfo, setProctorInfo] = useState(() => {
     try {
       const raw = localStorage.getItem('proctor_info');
-      return raw ? JSON.parse(raw) : { nama_lengkap: 'Dosen Pengawas Utama', nomor_induk: 'admin' };
+      return raw ? JSON.parse(raw) : { nama_lengkap: 'Pengawas Utama', nomor_induk: 'admin' };
     } catch {
-      return { nama_lengkap: 'Dosen Pengawas Utama', nomor_induk: 'admin' };
+      return { nama_lengkap: 'Pengawas Utama', nomor_induk: 'admin' };
     }
   });
-  const [proctorNameInput, setProctorNameInput] = useState(proctorInfo?.nama_lengkap || 'Dosen Pengawas Utama');
+  const [proctorNameInput, setProctorNameInput] = useState(proctorInfo?.nama_lengkap || 'Pengawas Utama');
   const [currentTime, setCurrentTime] = useState(new Date());
 
   useEffect(() => {
@@ -647,7 +647,7 @@ export const SettingsProctor: React.FC = () => {
 
                         <div className="flex-1 space-y-1">
                           <div className="flex items-center gap-2">
-                            <h4 className="text-xl font-bold text-slate-800">{proctorInfo?.nama_lengkap || 'Dosen Pengawas Utama'}</h4>
+                            <h4 className="text-xl font-bold text-slate-800">{proctorInfo?.nama_lengkap || 'Pengawas Utama'}</h4>
                             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200">
                               Verified Proctor
                             </span>
@@ -670,7 +670,7 @@ export const SettingsProctor: React.FC = () => {
                             type="text" 
                             value={proctorNameInput} 
                             onChange={(e) => setProctorNameInput(e.target.value)}
-                            placeholder="Contoh: Dosen Pengawas Utama, M.Kom"
+                            placeholder="Contoh: Pengawas Utama EduA"
                             className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white/80 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/30"
                           />
                         </div>

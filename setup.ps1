@@ -1,5 +1,6 @@
 param(
-    [switch]$Migrate
+    [switch]$Migrate,
+    [switch]$Dev
 )
 
 $ErrorActionPreference = "Stop"
@@ -8,7 +9,7 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $projects = @(
     "edu a management",
     "edu a exam",
-    "commpany profile edu a"
+    "edua_landing-page"
 )
 
 Write-Host "=== Setup Ekosistem EduA ===" -ForegroundColor Cyan
@@ -68,7 +69,17 @@ foreach ($proj in $projects) {
     }
 }
 
-Write-Host "`nSelesai! Jalankan masing-masing project dengan 'npm run dev' di foldernya." -ForegroundColor Cyan
+Write-Host "`nSelesai! Jalankan semua sistem serentak dari folder induk dengan: npm run dev" -ForegroundColor Cyan
 if (-not $Migrate) {
     Write-Host "Tips: Jalankan '.\setup.ps1 -Migrate' di PC baru jika database belum dibuat." -ForegroundColor DarkGray
+}
+
+if ($Dev) {
+    Write-Host "`nMemulai seluruh server EduA serentak..." -ForegroundColor Green
+    Push-Location $root
+    try {
+        node dev-all.mjs
+    } finally {
+        Pop-Location
+    }
 }

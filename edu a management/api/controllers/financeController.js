@@ -66,7 +66,12 @@ export async function listTagihan(req, res) {
     const sAnd = bId ? ` AND cabang_id = ${bId}` : '';
 
     const [tagihan] = await pool.query(
-      `SELECT t.*, s.nama_lengkap AS nama_siswa, s.nis
+      `SELECT t.*, s.nama_lengkap AS nama_siswa, s.nis,
+              (SELECT p.id FROM pembayaran p WHERE p.tagihan_id = t.id AND p.url_bukti IS NOT NULL ORDER BY p.id DESC LIMIT 1) AS latest_pembayaran_id,
+              (SELECT p.url_bukti FROM pembayaran p WHERE p.tagihan_id = t.id AND p.url_bukti IS NOT NULL ORDER BY p.id DESC LIMIT 1) AS latest_url_bukti,
+              (SELECT p.status FROM pembayaran p WHERE p.tagihan_id = t.id AND p.url_bukti IS NOT NULL ORDER BY p.id DESC LIMIT 1) AS latest_pembayaran_status,
+              (SELECT p.nominal FROM pembayaran p WHERE p.tagihan_id = t.id AND p.url_bukti IS NOT NULL ORDER BY p.id DESC LIMIT 1) AS latest_pembayaran_nominal,
+              (SELECT p.diverifikasi_oleh FROM pembayaran p WHERE p.tagihan_id = t.id AND p.url_bukti IS NOT NULL ORDER BY p.id DESC LIMIT 1) AS latest_diverifikasi_oleh
        FROM tagihan t
        JOIN siswa s ON s.id = t.siswa_id
        ${tWhere}
@@ -209,6 +214,50 @@ export async function recordPembayaran(req, res) {
     await conn.rollback();
     console.error('[FINANCE] recordPembayaran:', err);
     return res.status(500).json({ message: err.message || 'Gagal mencatat pembayaran.' });
+  } finally {
+    conn.release();
+  }
+}
+
+export async function verifyPembayaran(req, res) {
+  const payId = Number(req.params.id);
+  if (!payId) return res.status(400).json({ message: 'ID pembayaran tidak valid.' });
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[pay]] = await conn.query('SELECT * FROM pembayaran WHERE id = ? LIMIT 1', [payId]);
+    if (!pay) {
+      await conn.rollback();
+      return res.status(404).json({ message: 'Data pembayaran tidak ditemukan.' });
+    }
+
+    await conn.query(
+      "UPDATE pembayaran SET status = 'terverifikasi', diverifikasi_oleh = ? WHERE id = ?",
+      [req.user?.sub || null, payId]
+    );
+
+    const [[inv]] = await conn.query('SELECT * FROM tagihan WHERE id = ? LIMIT 1', [pay.tagihan_id]);
+    if (inv) {
+      const [[sumRow]] = await conn.query(
+        "SELECT COALESCE(SUM(nominal), 0) AS total FROM pembayaran WHERE tagihan_id = ? AND status = 'terverifikasi'",
+        [inv.id]
+      );
+      const verifiedTotal = Number(sumRow?.total || 0);
+      const newStatus = verifiedTotal >= Number(inv.total_tagihan) ? 'lunas' : verifiedTotal > 0 ? 'sebagian' : 'belum_lunas';
+      await conn.query('UPDATE tagihan SET total_dibayar = ?, status = ? WHERE id = ?', [
+        verifiedTotal,
+        newStatus,
+        inv.id,
+      ]);
+    }
+
+    await conn.commit();
+    return res.json({ message: 'Bukti transfer diverifikasi sah & status tagihan diperbarui!' });
+  } catch (err) {
+    await conn.rollback();
+    console.error('[FINANCE] verifyPembayaran:', err);
+    return res.status(500).json({ message: 'Gagal memverifikasi pembayaran.' });
   } finally {
     conn.release();
   }

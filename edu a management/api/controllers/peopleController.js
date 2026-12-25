@@ -20,29 +20,32 @@ export async function listSiswa(req, res) {
     const clauses = [];
 
     if (req.activeBranchId) {
-      clauses.push('cabang_id = ?');
+      clauses.push('s.cabang_id = ?');
       params.push(req.activeBranchId);
     }
     if (q) {
-      clauses.push('(nama_lengkap LIKE ? OR nis LIKE ? OR telepon LIKE ? OR telepon_wali LIKE ? OR asal_sekolah LIKE ?)');
+      clauses.push('(s.nama_lengkap LIKE ? OR s.nis LIKE ? OR s.telepon LIKE ? OR s.telepon_wali LIKE ? OR s.asal_sekolah LIKE ?)');
       const like = `%${q}%`;
       params.push(like, like, like, like, like);
     }
     if (status) {
-      clauses.push('status = ?');
+      clauses.push('s.status = ?');
       params.push(status);
     }
     if (cohort === 'LEGACY' || cohort === 'NEW') {
-      clauses.push('cohort_type = ?');
+      clauses.push('s.cohort_type = ?');
       params.push(cohort);
     }
 
     const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
     const [rows] = await pool.query(
-      `SELECT id, nis, nama_lengkap, telepon, telepon_wali, email, asal_sekolah, jenjang_kelas,
-              kode_akses_wali, status, cohort_type, is_legacy, billing_reminder_type,
-              report_frequency, tipe_kelas_utama, kuota_sesi_bulanan, dibuat_pada
-       FROM siswa ${where} ORDER BY id DESC`,
+      `SELECT s.id, s.nis, s.pengguna_id, p.email AS account_email, s.nama_lengkap, s.telepon, s.telepon_wali,
+              s.nama_ortu, s.email, s.asal_sekolah, s.jenjang_kelas, s.program_minat,
+              s.kode_akses_wali, s.status, s.cohort_type, s.is_legacy, s.billing_reminder_type,
+              s.report_frequency, s.tipe_kelas_utama, s.kuota_sesi_bulanan, s.dibuat_pada
+       FROM siswa s
+       LEFT JOIN pengguna p ON p.id = s.pengguna_id
+       ${where} ORDER BY s.id DESC`,
       params
     );
     return res.json({ siswa: rows });
@@ -58,9 +61,11 @@ export async function createSiswa(req, res) {
     nis,
     telepon,
     telepon_wali,
+    nama_ortu,
     email,
     asal_sekolah,
     jenjang_kelas,
+    program_minat,
     status,
     cohort_type,
     billing_reminder_type,
@@ -75,9 +80,9 @@ export async function createSiswa(req, res) {
   try {
     const cabangId = await getCabangId(req);
     const finalNis = (nis && nis.trim()) || `EDU-${Date.now().toString().slice(-6)}`;
-    const kodeWali = String(Math.floor(100000 + Math.random() * 900000));
     const finalCohort = cohort_type === 'LEGACY' ? 'LEGACY' : 'NEW';
     const isLegacy = finalCohort === 'LEGACY' ? 1 : 0;
+    const kodeWali = finalCohort === 'LEGACY' ? null : String(Math.floor(100000 + Math.random() * 900000));
     const reminderType = ['AWAL_BULAN', 'AKHIR_BULAN', 'MANUAL'].includes(billing_reminder_type)
       ? billing_reminder_type
       : 'AWAL_BULAN';
@@ -88,17 +93,19 @@ export async function createSiswa(req, res) {
     const kuota = Math.max(1, Number(kuota_sesi_bulanan || 8));
 
     const [result] = await pool.query(
-      `INSERT INTO siswa (cabang_id, nis, nama_lengkap, telepon, telepon_wali, email, asal_sekolah, jenjang_kelas, kode_akses_wali, status, cohort_type, is_legacy, billing_reminder_type, report_frequency, tipe_kelas_utama, kuota_sesi_bulanan)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO siswa (cabang_id, nis, nama_lengkap, telepon, telepon_wali, nama_ortu, email, asal_sekolah, jenjang_kelas, program_minat, kode_akses_wali, status, cohort_type, is_legacy, billing_reminder_type, report_frequency, tipe_kelas_utama, kuota_sesi_bulanan)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         cabangId,
         finalNis,
         nama_lengkap.trim(),
         telepon || null,
         telepon_wali || null,
+        nama_ortu || null,
         email || null,
         asal_sekolah || null,
         jenjang_kelas || null,
+        program_minat || null,
         kodeWali,
         status || 'aktif',
         finalCohort,
@@ -127,6 +134,97 @@ export async function createSiswa(req, res) {
     }
     console.error('[SISWA] create:', err);
     return res.status(500).json({ message: 'Gagal menambahkan siswa.' });
+  }
+}
+
+export async function updateSiswa(req, res) {
+  const id = Number(req.params.id);
+  const {
+    nama_lengkap,
+    telepon,
+    telepon_wali,
+    nama_ortu,
+    email,
+    asal_sekolah,
+    jenjang_kelas,
+    program_minat,
+    cohort_type,
+    billing_reminder_type,
+    report_frequency,
+    tipe_kelas_utama,
+    kuota_sesi_bulanan,
+  } = req.body || {};
+
+  if (!nama_lengkap || !String(nama_lengkap).trim()) {
+    return res.status(400).json({ message: 'Nama lengkap siswa wajib diisi.' });
+  }
+
+  try {
+    const [[row]] = await pool.query('SELECT * FROM siswa WHERE id = ? LIMIT 1', [id]);
+    if (!row) return res.status(404).json({ message: 'Siswa tidak ditemukan.' });
+
+    const nextCohort = ['LEGACY', 'NEW'].includes(cohort_type) ? cohort_type : row.cohort_type;
+    const nextReminder = ['AWAL_BULAN', 'AKHIR_BULAN', 'MANUAL'].includes(billing_reminder_type)
+      ? billing_reminder_type
+      : row.billing_reminder_type;
+    const nextReport = ['MINGGUAN', 'PER_SEMESTER'].includes(report_frequency)
+      ? report_frequency
+      : row.report_frequency;
+    const nextTipe = ['REGULER', 'PRIVATE'].includes(tipe_kelas_utama)
+      ? tipe_kelas_utama
+      : row.tipe_kelas_utama;
+    const nextKuota =
+      kuota_sesi_bulanan !== undefined ? Math.max(1, Number(kuota_sesi_bulanan)) : row.kuota_sesi_bulanan;
+
+    await pool.query(
+      `UPDATE siswa
+       SET nama_lengkap = ?,
+           telepon = ?,
+           telepon_wali = ?,
+           nama_ortu = ?,
+           email = ?,
+           asal_sekolah = ?,
+           jenjang_kelas = ?,
+           program_minat = ?,
+           cohort_type = ?,
+           is_legacy = ?,
+           billing_reminder_type = ?,
+           report_frequency = ?,
+           tipe_kelas_utama = ?,
+           kuota_sesi_bulanan = ?
+       WHERE id = ?`,
+      [
+        String(nama_lengkap).trim(),
+        telepon !== undefined ? String(telepon || '').trim() || null : row.telepon,
+        telepon_wali !== undefined ? String(telepon_wali || '').trim() || null : row.telepon_wali,
+        nama_ortu !== undefined ? String(nama_ortu || '').trim() || null : row.nama_ortu,
+        email !== undefined ? String(email || '').trim() || null : row.email,
+        asal_sekolah !== undefined ? String(asal_sekolah || '').trim() || null : row.asal_sekolah,
+        jenjang_kelas !== undefined ? String(jenjang_kelas || '').trim() || null : row.jenjang_kelas,
+        program_minat !== undefined ? String(program_minat || '').trim() || null : row.program_minat,
+        nextCohort,
+        nextCohort === 'LEGACY' ? 1 : 0,
+        nextReminder,
+        nextReport,
+        nextTipe,
+        nextKuota,
+        id,
+      ]
+    );
+
+    await recordAuditLog({
+      req,
+      modul: 'siswa',
+      aksi: 'UBAH',
+      tipeEntitas: 'siswa',
+      idEntitas: id,
+      keterangan: `Memperbarui data kontak & profil siswa ${String(nama_lengkap).trim()}`,
+    });
+
+    return res.json({ message: 'Data siswa berhasil diperbarui & tersinkron ke WA.' });
+  } catch (err) {
+    console.error('[SISWA] update:', err);
+    return res.status(500).json({ message: 'Gagal memperbarui data siswa.' });
   }
 }
 
@@ -233,6 +331,116 @@ export async function updateSiswaPrefs(req, res) {
   } catch (err) {
     console.error('[SISWA] updatePrefs:', err);
     return res.status(500).json({ message: 'Gagal memperbarui preferensi siswa.' });
+  }
+}
+
+async function ensureSiswaRole(conn) {
+  const [[existing]] = await conn.query("SELECT id FROM peran WHERE kode = 'siswa' LIMIT 1");
+  if (existing?.id) return existing.id;
+  const [ins] = await conn.query(
+    "INSERT INTO peran (kode, nama, deskripsi, peran_sistem) VALUES ('siswa', 'Siswa', 'Portal Siswa / Orang Tua EduA', 1)"
+  );
+  return ins.insertId;
+}
+
+export async function setSiswaAccountPassword(req, res) {
+  const siswaId = Number(req.params.id);
+  const newPassword = String(req.body?.kata_sandi || req.body?.password || '').trim();
+  const newUsername = String(req.body?.email || req.body?.username || '').trim().toLowerCase();
+  const newNis = String(req.body?.nis || '').trim();
+
+  if (newPassword && newPassword.length < 5) {
+    return res.status(400).json({ message: 'Kata sandi / kode akses minimal 5 karakter.' });
+  }
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[siswa]] = await conn.query('SELECT * FROM siswa WHERE id = ? LIMIT 1', [siswaId]);
+    if (!siswa) {
+      await conn.rollback();
+      return res.status(404).json({ message: 'Siswa tidak ditemukan.' });
+    }
+
+    const isCreating = !siswa.pengguna_id && !siswa.kode_akses_wali;
+    if (!isCreating && !newPassword && !newUsername && !newNis) {
+      await conn.rollback();
+      return res.status(400).json({ message: 'Isi username/email, NIS, atau kata sandi baru yang ingin diperbarui.' });
+    }
+
+    const finalNis = newNis || siswa.nis;
+    const finalEmail =
+      newUsername || (siswa.email && siswa.email.trim().toLowerCase()) || `${finalNis.toLowerCase()}@siswa.edua.id`;
+    const effectivePlainPass = newPassword || (isCreating ? '12345' : siswa.kode_akses_wali || '');
+
+    if (newNis && newNis !== siswa.nis) {
+      const [[dupNis]] = await conn.query('SELECT id FROM siswa WHERE nis = ? AND id <> ? LIMIT 1', [finalNis, siswa.id]);
+      if (dupNis) {
+        await conn.rollback();
+        return res.status(409).json({ message: `NIS "${finalNis}" sudah dipakai siswa lain.` });
+      }
+    }
+
+    const [[dupUser]] = await conn.query(
+      'SELECT id FROM pengguna WHERE email = ? AND id <> COALESCE(?, 0) LIMIT 1',
+      [finalEmail, siswa.pengguna_id || 0]
+    );
+    if (dupUser) {
+      await conn.rollback();
+      return res.status(409).json({ message: `Username / email "${finalEmail}" sudah dipakai akun lain.` });
+    }
+
+    let penggunaId = siswa.pengguna_id;
+    const hash = effectivePlainPass ? await bcrypt.hash(effectivePlainPass, 10) : null;
+
+    if (penggunaId) {
+      if (hash) {
+        await conn.query('UPDATE pengguna SET email = ?, kode_pegawai = ?, kata_sandi = ?, status_aktif = 1 WHERE id = ?', [
+          finalEmail,
+          finalNis,
+          hash,
+          penggunaId,
+        ]);
+      } else {
+        await conn.query('UPDATE pengguna SET email = ?, kode_pegawai = ?, status_aktif = 1 WHERE id = ?', [
+          finalEmail,
+          finalNis,
+          penggunaId,
+        ]);
+      }
+    } else {
+      const roleId = await ensureSiswaRole(conn);
+      const effectiveHash = hash || (await bcrypt.hash('12345', 10));
+      const [insUser] = await conn.query(
+        `INSERT INTO pengguna (cabang_id, peran_id, kode_pegawai, nama_lengkap, email, telepon, kata_sandi, status_kepegawaian, status_aktif)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'tidak_tetap', 1)`,
+        [siswa.cabang_id, roleId, finalNis, siswa.nama_lengkap, finalEmail, siswa.telepon || siswa.telepon_wali || null, effectiveHash]
+      );
+      penggunaId = insUser.insertId;
+    }
+
+    await conn.query(
+      `UPDATE siswa
+       SET pengguna_id = ?,
+           email = ?,
+           nis = ?,
+           kode_akses_wali = COALESCE(NULLIF(?, ''), kode_akses_wali)
+       WHERE id = ?`,
+      [penggunaId, finalEmail, finalNis, newPassword || (isCreating ? effectivePlainPass : ''), siswa.id]
+    );
+
+    await conn.commit();
+    return res.json({
+      message: isCreating
+        ? `Akun dashboard siswa berhasil dibuat (${finalEmail} / sandi: ${effectivePlainPass}).`
+        : `Akun dashboard siswa diperbarui (${finalEmail}${newPassword ? ' + sandi baru' : ''}).`,
+    });
+  } catch (err) {
+    await conn.rollback();
+    console.error('[SISWA] setAccount:', err);
+    return res.status(500).json({ message: 'Gagal menyimpan akun dashboard siswa.' });
+  } finally {
+    conn.release();
   }
 }
 
@@ -384,10 +592,10 @@ export async function createTutor(req, res) {
     return res.status(400).json({ message: 'Tarif per sesi tidak boleh negatif.' });
   }
 
-  const plainPass = kata_sandi ? String(kata_sandi).trim() : '';
-  if (plainPass && plainPass.length < 6) {
-    return res.status(400).json({ message: 'Kata sandi tutor minimal 6 karakter.' });
-  }
+    const plainPass = kata_sandi ? String(kata_sandi).trim() : '';
+    if (plainPass && plainPass.length < 6) {
+      return res.status(400).json({ message: 'Kata sandi tutor minimal 6 karakter.' });
+    }
 
   const conn = await pool.getConnection();
   try {
@@ -401,23 +609,21 @@ export async function createTutor(req, res) {
     const finalCohort = cohort_type === 'LEGACY' ? 'LEGACY' : 'NEW';
     const isLegacy = finalCohort === 'LEGACY' ? 1 : 0;
 
-    let penggunaId = null;
-    if (plainPass) {
-      const roleId = await ensureTutorRole(conn);
-      const hash = await bcrypt.hash(plainPass, 10);
-      const loginEmail = cleanEmail || `${finalNip.toLowerCase()}@edua.local`;
-      const [[dup]] = await conn.query('SELECT id FROM pengguna WHERE email = ? LIMIT 1', [loginEmail]);
-      if (dup) {
-        await conn.rollback();
-        return res.status(409).json({ message: `Email ${loginEmail} sudah dipakai akun lain.` });
-      }
-      const [insUser] = await conn.query(
-        `INSERT INTO pengguna (cabang_id, peran_id, kode_pegawai, nama_lengkap, email, telepon, kata_sandi, status_kepegawaian, status_aktif)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-        [cabangId, roleId, finalNip, nama_lengkap.trim(), loginEmail, telepon || null, hash, statusPegawai]
-      );
-      penggunaId = insUser.insertId;
+    const effectivePass = plainPass || 'edua123';
+    const roleId = await ensureTutorRole(conn);
+    const hash = await bcrypt.hash(effectivePass, 10);
+    const loginEmail = cleanEmail || `${finalNip.toLowerCase()}@edua.local`;
+    const [[dup]] = await conn.query('SELECT id FROM pengguna WHERE email = ? LIMIT 1', [loginEmail]);
+    if (dup) {
+      await conn.rollback();
+      return res.status(409).json({ message: `Email / username ${loginEmail} sudah dipakai akun lain.` });
     }
+    const [insUser] = await conn.query(
+      `INSERT INTO pengguna (cabang_id, peran_id, kode_pegawai, nama_lengkap, email, telepon, kata_sandi, status_kepegawaian, status_aktif)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+      [cabangId, roleId, finalNip, nama_lengkap.trim(), loginEmail, telepon || null, hash, statusPegawai]
+    );
+    const penggunaId = insUser.insertId;
 
     const [result] = await conn.query(
       `INSERT INTO tutor (cabang_id, pengguna_id, nip, nama_lengkap, telepon, email, status_kepegawaian, tarif_per_sesi, cohort_type, is_legacy, status_aktif)
@@ -458,8 +664,13 @@ export async function createTutor(req, res) {
 export async function setTutorAccountPassword(req, res) {
   const tutorId = Number(req.params.id);
   const newPassword = String(req.body?.kata_sandi || req.body?.password || '').trim();
-  if (newPassword.length < 6) {
-    return res.status(400).json({ message: 'Kata sandi minimal 6 karakter.' });
+  const newUsername = String(req.body?.email || req.body?.username || '').trim().toLowerCase();
+
+  if (newPassword && newPassword.length < 6) {
+    return res.status(400).json({ message: 'Kata sandi baru minimal 6 karakter.' });
+  }
+  if (!newPassword && !newUsername) {
+    return res.status(400).json({ message: 'Isi username/email atau kata sandi baru yang ingin diperbarui.' });
   }
 
   const conn = await pool.getConnection();
@@ -471,20 +682,46 @@ export async function setTutorAccountPassword(req, res) {
       return res.status(404).json({ message: 'Tutor tidak ditemukan.' });
     }
 
-    const hash = await bcrypt.hash(newPassword, 10);
+    const finalLogin = newUsername || (tutor.email && tutor.email.trim()) || `${tutor.nip.toLowerCase()}@edua.local`;
+    if (newUsername) {
+      const [[dup]] = await conn.query(
+        'SELECT id FROM pengguna WHERE email = ? AND id <> COALESCE(?, 0) LIMIT 1',
+        [finalLogin, tutor.pengguna_id || 0]
+      );
+      if (dup) {
+        await conn.rollback();
+        return res.status(409).json({ message: `Username / email "${finalLogin}" sudah dipakai akun lain.` });
+      }
+      await conn.query('UPDATE tutor SET email = ? WHERE id = ?', [finalLogin, tutor.id]);
+    }
+
+    const hash = newPassword ? await bcrypt.hash(newPassword, 10) : null;
     if (tutor.pengguna_id) {
-      await conn.query('UPDATE pengguna SET kata_sandi = ?, status_aktif = 1 WHERE id = ?', [
-        hash,
-        tutor.pengguna_id,
-      ]);
+      if (hash && newUsername) {
+        await conn.query('UPDATE pengguna SET email = ?, kata_sandi = ?, status_aktif = 1 WHERE id = ?', [
+          finalLogin,
+          hash,
+          tutor.pengguna_id,
+        ]);
+      } else if (hash) {
+        await conn.query('UPDATE pengguna SET kata_sandi = ?, status_aktif = 1 WHERE id = ?', [
+          hash,
+          tutor.pengguna_id,
+        ]);
+      } else if (newUsername) {
+        await conn.query('UPDATE pengguna SET email = ?, status_aktif = 1 WHERE id = ?', [
+          finalLogin,
+          tutor.pengguna_id,
+        ]);
+      }
     } else {
       const roleId = await ensureTutorRole(conn);
-      const loginEmail = (tutor.email && tutor.email.trim()) || `${tutor.nip.toLowerCase()}@edua.local`;
-      const [[existingUser]] = await conn.query('SELECT id FROM pengguna WHERE email = ? LIMIT 1', [loginEmail]);
+      const effectiveHash = hash || (await bcrypt.hash('edua123', 10));
+      const [[existingUser]] = await conn.query('SELECT id FROM pengguna WHERE email = ? LIMIT 1', [finalLogin]);
 
       let penggunaId = existingUser?.id;
       if (penggunaId) {
-        await conn.query('UPDATE pengguna SET kata_sandi = ?, status_aktif = 1 WHERE id = ?', [hash, penggunaId]);
+        await conn.query('UPDATE pengguna SET kata_sandi = ?, status_aktif = 1 WHERE id = ?', [effectiveHash, penggunaId]);
       } else {
         const [insUser] = await conn.query(
           `INSERT INTO pengguna (cabang_id, peran_id, kode_pegawai, nama_lengkap, email, telepon, kata_sandi, status_kepegawaian, status_aktif)
@@ -494,9 +731,9 @@ export async function setTutorAccountPassword(req, res) {
             roleId,
             tutor.nip,
             tutor.nama_lengkap,
-            loginEmail,
+            finalLogin,
             tutor.telepon || null,
-            hash,
+            effectiveHash,
             tutor.status_kepegawaian || 'tidak_tetap',
           ]
         );
@@ -507,12 +744,12 @@ export async function setTutorAccountPassword(req, res) {
 
     await conn.commit();
     return res.json({
-      message: `Akun portal tutor ${tutor.nama_lengkap} aktif! Login pakai ${tutor.email || tutor.nip}.`,
+      message: `Akun portal tutor ${tutor.nama_lengkap} diperbarui! Login pakai ${finalLogin}.`,
     });
   } catch (err) {
     await conn.rollback();
     console.error('[TUTOR] setTutorAccountPassword:', err);
-    return res.status(500).json({ message: 'Gagal mengatur kata sandi tutor.' });
+    return res.status(500).json({ message: 'Gagal memperbarui akun tutor.' });
   } finally {
     conn.release();
   }

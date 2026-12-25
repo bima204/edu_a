@@ -1,0 +1,11 @@
+{
+  "name": "edu-a-ecosystem",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node dev-all.mjs",
+    "setup": "powershell -ExecutionPolicy Bypass -File ./setup.ps1",
+    "migrate": "powershell -ExecutionPolicy Bypass -File ./setup.ps1 -Migrate"
+  }
+}

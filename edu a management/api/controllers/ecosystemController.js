@@ -95,9 +95,18 @@ export async function getLandingConfig(_req, res) {
     const [cabang] = await pool.query(
       'SELECT id, kode, nama, alamat, telepon FROM cabang WHERE status_aktif = 1 ORDER BY id ASC'
     );
-    const [program] = await pool.query(
+    const [rawProgram] = await pool.query(
       'SELECT id, nama, deskripsi FROM program_belajar WHERE status_aktif = 1 ORDER BY id ASC'
     );
+    const seenPrograms = new Set();
+    const program = [];
+    for (const p of rawProgram) {
+      const cleanName = String(p.nama || '').replace(/\s*\(Cabang[^)]*\)\s*$/i, '').trim();
+      const key = cleanName.toLowerCase();
+      if (!key || seenPrograms.has(key)) continue;
+      seenPrograms.add(key);
+      program.push({ ...p, nama: cleanName });
+    }
     const [mapel] = await pool.query(
       'SELECT id, kode, nama FROM mata_pelajaran WHERE status_aktif = 1 ORDER BY nama ASC'
     );
@@ -173,6 +182,32 @@ export async function listCabang(_req, res) {
     return res.json({ cabang });
   } catch (err) {
     return res.status(500).json({ message: 'Gagal memuat daftar cabang.' });
+  }
+}
+
+export async function toggleCabangStatus(req, res) {
+  const id = Number(req.params.id);
+  if (!id) return res.status(400).json({ message: 'ID cabang tidak valid.' });
+  try {
+    const [[row]] = await pool.query('SELECT id, kode, nama, status_aktif FROM cabang WHERE id = ? LIMIT 1', [id]);
+    if (!row) return res.status(404).json({ message: 'Cabang tidak ditemukan.' });
+
+    const nextStatus = row.status_aktif ? 0 : 1;
+    if (nextStatus === 0) {
+      const [[activeCount]] = await pool.query('SELECT COUNT(*) AS cnt FROM cabang WHERE status_aktif = 1');
+      if (Number(activeCount?.cnt || 0) <= 1) {
+        return res.status(400).json({ message: 'Minimal harus ada 1 cabang yang tetap aktif.' });
+      }
+    }
+
+    await pool.query('UPDATE cabang SET status_aktif = ? WHERE id = ?', [nextStatus, id]);
+    return res.json({
+      message: nextStatus ? `Cabang "${row.nama}" diaktifkan.` : `Cabang "${row.nama}" dinonaktifkan.`,
+      status_aktif: nextStatus,
+    });
+  } catch (err) {
+    console.error('[ECOSYSTEM] toggleCabangStatus:', err);
+    return res.status(500).json({ message: 'Gagal memperbarui status cabang.' });
   }
 }
 

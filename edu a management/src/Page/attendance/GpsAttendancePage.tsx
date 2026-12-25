@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { ClipboardCheck, Plus, Trash2, Calendar, Users } from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { ClipboardCheck, Plus, Trash2, Calendar, Users, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { api } from '@/services/api';
 
 interface LogItem {
@@ -71,6 +71,11 @@ export function GpsAttendancePage() {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
+  const [logSearch, setLogSearch] = useState('');
+  const [logStatusFilter, setLogStatusFilter] = useState('');
+  const [logDateFilter, setLogDateFilter] = useState('');
+  const [logPage, setLogPage] = useState(1);
+  const LOG_PAGE_SIZE = 10;
 
   const [form, setForm] = useState({
     nama_pegawai: '',
@@ -86,6 +91,7 @@ export function GpsAttendancePage() {
     try {
       const res = await api.get('/presensi-staf', { params: { bulan: targetBulan } });
       setLogs(res.data.logs || []);
+      setLogPage(1);
       setRekap(res.data.rekap || []);
       setSummary(res.data.summary || { hadir: 0, izin: 0, sakit: 0, alpha: 0 });
       setTutors(res.data.refs?.tutors || []);
@@ -131,6 +137,26 @@ export function GpsAttendancePage() {
       setErr('Gagal menghapus catatan presensi.');
     }
   };
+
+  const filteredLogs = useMemo(() => {
+    const q = logSearch.trim().toLowerCase();
+    return logs.filter((l) => {
+      if (logStatusFilter && l.status !== logStatusFilter) return false;
+      if (logDateFilter && String(l.tanggal).slice(0, 10) !== logDateFilter) return false;
+      if (!q) return true;
+      return (
+        (l.nama_pegawai || '').toLowerCase().includes(q) ||
+        (l.catatan || '').toLowerCase().includes(q)
+      );
+    });
+  }, [logs, logSearch, logStatusFilter, logDateFilter]);
+
+  const logTotalPages = Math.max(1, Math.ceil(filteredLogs.length / LOG_PAGE_SIZE));
+  const safeLogPage = Math.min(logPage, logTotalPages);
+  const pagedLogs = useMemo(
+    () => filteredLogs.slice((safeLogPage - 1) * LOG_PAGE_SIZE, safeLogPage * LOG_PAGE_SIZE),
+    [filteredLogs, safeLogPage]
+  );
 
   return (
     <div className="space-y-6 pb-8">
@@ -347,11 +373,91 @@ export function GpsAttendancePage() {
                 </tbody>
               </table>
             </div>
+            {filteredLogs.length > LOG_PAGE_SIZE && (
+              <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-4 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-800/40">
+                <button
+                  type="button"
+                  disabled={safeLogPage <= 1}
+                  onClick={() => setLogPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" /> Sebelumnya
+                </button>
+                <span className="font-semibold text-slate-500">
+                  Hal <strong>{safeLogPage}</strong> / <strong>{logTotalPages}</strong>
+                </span>
+                <button
+                  type="button"
+                  disabled={safeLogPage >= logTotalPages}
+                  onClick={() => setLogPage((p) => Math.min(logTotalPages, p + 1))}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                >
+                  Berikutnya <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
-              <h2 className="text-sm font-extrabold">Log Kehadiran Harian</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
+              <div>
+                <h2 className="text-sm font-extrabold">Log Kehadiran Harian</h2>
+                <p className="text-[11px] text-slate-400">
+                  Menampilkan {pagedLogs.length} dari {filteredLogs.length} catatan
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={logSearch}
+                    onChange={(e) => {
+                      setLogSearch(e.target.value);
+                      setLogPage(1);
+                    }}
+                    placeholder="Cari nama / catatan..."
+                    className="w-40 rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-2.5 text-xs outline-none focus:border-edua-navy dark:border-slate-700 dark:bg-slate-800"
+                  />
+                </div>
+                <input
+                  type="date"
+                  value={logDateFilter}
+                  onChange={(e) => {
+                    setLogDateFilter(e.target.value);
+                    setLogPage(1);
+                  }}
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs outline-none dark:border-slate-700 dark:bg-slate-800"
+                />
+                <select
+                  value={logStatusFilter}
+                  onChange={(e) => {
+                    setLogStatusFilter(e.target.value);
+                    setLogPage(1);
+                  }}
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold outline-none dark:border-slate-700 dark:bg-slate-800"
+                >
+                  <option value="">Semua Status</option>
+                  <option value="hadir">Hadir</option>
+                  <option value="izin">Izin</option>
+                  <option value="sakit">Sakit</option>
+                  <option value="alpha">Alpha</option>
+                </select>
+                {(logSearch || logDateFilter || logStatusFilter) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLogSearch('');
+                      setLogDateFilter('');
+                      setLogStatusFilter('');
+                      setLogPage(1);
+                    }}
+                    className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -366,14 +472,14 @@ export function GpsAttendancePage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {logs.length === 0 ? (
+                  {pagedLogs.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
                         Belum ada catatan kehadiran harian.
                       </td>
                     </tr>
                   ) : (
-                    logs.map((l) => (
+                    pagedLogs.map((l) => (
                       <tr key={l.id}>
                         <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[11px] text-slate-500">
                           {String(l.tanggal).slice(0, 10)}
@@ -410,6 +516,29 @@ export function GpsAttendancePage() {
                 </tbody>
               </table>
             </div>
+            {filteredLogs.length > LOG_PAGE_SIZE && (
+              <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-4 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-800/40">
+                <button
+                  type="button"
+                  disabled={safeLogPage <= 1}
+                  onClick={() => setLogPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" /> Sebelumnya
+                </button>
+                <span className="font-semibold text-slate-500">
+                  Hal <strong>{safeLogPage}</strong> / <strong>{logTotalPages}</strong>
+                </span>
+                <button
+                  type="button"
+                  disabled={safeLogPage >= logTotalPages}
+                  onClick={() => setLogPage((p) => Math.min(logTotalPages, p + 1))}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                >
+                  Berikutnya <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

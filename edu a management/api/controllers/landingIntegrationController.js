@@ -200,18 +200,22 @@ async function reconcilePaidOnlinePayment(conn, onlinePaymentId, data) {
       const metode = ['transfer_manual', 'qris_dinamis', 'virtual_account', 'tunai'].includes(data.metode_pembayaran)
         ? data.metode_pembayaran
         : 'qris_dinamis';
+      const hasProof = Boolean(data.url_bukti);
+      const payStatus = hasProof ? 'menunggu' : 'terverifikasi';
       await conn.query(
         `INSERT INTO pembayaran (tagihan_id, metode, nominal, referensi_gateway, url_bukti, status, dibayar_pada)
-         VALUES (?, ?, ?, ?, ?, 'terverifikasi', NOW())`,
-        [inv.id, metode, applied, data.order_id, data.url_bukti || null]
+         VALUES (?, ?, ?, ?, ?, ?, NOW())`,
+        [inv.id, metode, applied, data.order_id, data.url_bukti || null, payStatus]
       );
-      const newPaid = Number(inv.total_dibayar) + applied;
-      const newStatus = newPaid >= Number(inv.total_tagihan) ? 'lunas' : 'sebagian';
-      await conn.query('UPDATE tagihan SET total_dibayar = ?, status = ? WHERE id = ?', [
-        newPaid,
-        newStatus,
-        inv.id,
-      ]);
+      if (!hasProof) {
+        const newPaid = Number(inv.total_dibayar) + applied;
+        const newStatus = newPaid >= Number(inv.total_tagihan) ? 'lunas' : 'sebagian';
+        await conn.query('UPDATE tagihan SET total_dibayar = ?, status = ? WHERE id = ?', [
+          newPaid,
+          newStatus,
+          inv.id,
+        ]);
+      }
       matchedTagihanId = inv.id;
     }
   }

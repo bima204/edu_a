@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Scale, Plus, CheckCircle2, AlertCircle } from 'lucide-react';
 import { api } from '@/services/api';
+import { PaginationBar } from '@/components/PaginationBar';
+import { RupiahInput } from '@/components/RupiahInput';
 import { formatDateID, formatRupiah } from '@/lib/format';
 
 interface JurnalDetail { id: number; kode_akun: string; nama_akun: string; debet: number; kredit: number; }
@@ -18,6 +20,7 @@ interface Akun { id: number; kode_akun: string; nama_akun: string; tipe_akun: st
 
 export function AccountingJournalPage() {
   const [entries, setEntries] = useState<Jurnal[]>([]);
+  const [page, setPage] = useState(1);
   const [akun, setAkun] = useState<Akun[]>([]);
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
 
@@ -146,13 +149,11 @@ export function AccountingJournalPage() {
               ))}
             </select>
           </div>
-          <input
-            type="number"
-            min={1}
+          <RupiahInput
             required
             placeholder="Nominal (Rp)"
             value={form.nominal}
-            onChange={(e) => setForm({ ...form, nominal: e.target.value })}
+            onValueChange={(v) => setForm({ ...form, nominal: v })}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm outline-none focus:border-edua-navy dark:border-slate-700 dark:bg-slate-800"
           />
           <button className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-edua-navy py-2.5 text-xs font-bold text-white hover:bg-edua-navy-dark">
@@ -166,7 +167,7 @@ export function AccountingJournalPage() {
               Belum ada entri jurnal. Catat pembayaran di menu Tagihan atau posting jurnal manual di sebelah kiri!
             </div>
           ) : (
-            entries.map((j) => (
+            entries.slice((page - 1) * 10, page * 10).map((j) => (
               <div key={j.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2.5 dark:border-slate-800 dark:bg-slate-800/50">
                   <div>
@@ -197,6 +198,9 @@ export function AccountingJournalPage() {
               </div>
             ))
           )}
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <PaginationBar page={page} totalItems={entries.length} onPageChange={setPage} label="jurnal" />
+          </div>
         </div>
       </div>
     </div>

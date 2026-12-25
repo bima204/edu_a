@@ -234,7 +234,7 @@ export async function createPublicIntake(req, res) {
     const cleanPhone = telepon.trim();
     const cleanEmail = email ? String(email).trim() : null;
     const nis = `EDUA-${new Date().getFullYear().toString().slice(-2)}${String(Math.floor(1000 + Math.random() * 9000))}`;
-    const kodeAksesWali = '12345';
+    const kodeAksesWali = String(Math.floor(100000 + Math.random() * 900000));
 
     const [insSiswa] = await conn.query(
       `INSERT INTO siswa (cabang_id, nis, nama_lengkap, telepon, telepon_wali, email, jenjang_kelas, kode_akses_wali, status)

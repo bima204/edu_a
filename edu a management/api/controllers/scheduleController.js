@@ -51,7 +51,7 @@ export async function listSesi(req, res) {
     );
 
     const bAnd = req.activeBranchId ? ` AND cabang_id = ${Number(req.activeBranchId)}` : '';
-    const [siswa] = await pool.query(`SELECT id, nis, nama_lengkap FROM siswa WHERE status = 'aktif'${bAnd} ORDER BY nama_lengkap`);
+    const [siswa] = await pool.query(`SELECT id, nis, nama_lengkap, jenjang_kelas, program_minat, nama_ortu, telepon_wali FROM siswa WHERE status = 'aktif'${bAnd} ORDER BY nama_lengkap`);
     const [tutor] = await pool.query(`SELECT id, nip, nama_lengkap, tarif_per_sesi FROM tutor WHERE status_aktif = 1${bAnd} ORDER BY nama_lengkap`);
     const [mapel] = await pool.query(`SELECT id, kode, nama FROM mata_pelajaran WHERE status_aktif = 1${bAnd} ORDER BY nama`);
 
@@ -63,7 +63,7 @@ export async function listSesi(req, res) {
 }
 
 export async function createSesi(req, res) {
-  const { siswa_id, mapel_id, tutor_utama_id, nama_lokasi, waktu_mulai, waktu_selesai, nominal_honor, catatan } = req.body || {};
+  const { siswa_id, siswa_ids, mapel_id, tutor_utama_id, nama_lokasi, waktu_mulai, waktu_selesai, nominal_honor, catatan, allow_same_slot } = req.body || {};
   if (!mapel_id || !tutor_utama_id || !waktu_mulai || !waktu_selesai) {
     return res.status(400).json({ message: 'Mapel, tutor, waktu mulai, dan waktu selesai wajib diisi.' });
   }
@@ -72,17 +72,19 @@ export async function createSesi(req, res) {
   }
 
   try {
-    // Anti-bentrok jadwal tutor!
-    const [conflict] = await pool.query(
-      `SELECT id FROM sesi_kelas
-       WHERE tutor_aktual_id = ?
-         AND status NOT IN ('dibatalkan','izin')
-         AND waktu_mulai < ? AND waktu_selesai > ?
-       LIMIT 1`,
-      [tutor_utama_id, waktu_selesai, waktu_mulai]
-    );
-    if (conflict.length > 0) {
-      return res.status(409).json({ message: 'Bentrok jadwal! Tutor tersebut sudah memiliki sesi pada rentang waktu ini.' });
+    // Anti-bentrok jadwal tutor (kecuali saat menambah siswa ke grup kelas yang sudah ada di slot ini)
+    if (!allow_same_slot) {
+      const [conflict] = await pool.query(
+        `SELECT id FROM sesi_kelas
+         WHERE tutor_aktual_id = ?
+           AND status NOT IN ('dibatalkan','izin')
+           AND waktu_mulai < ? AND waktu_selesai > ?
+         LIMIT 1`,
+        [tutor_utama_id, waktu_selesai, waktu_mulai]
+      );
+      if (conflict.length > 0) {
+        return res.status(409).json({ message: 'Bentrok jadwal! Tutor tersebut sudah memiliki sesi pada rentang waktu ini.' });
+      }
     }
 
     const cabangId = await getCabangId(req);
@@ -92,24 +94,53 @@ export async function createSesi(req, res) {
       honor = Number(t?.tarif_per_sesi ?? 0);
     }
 
-    const [result] = await pool.query(
-      `INSERT INTO sesi_kelas
-         (cabang_id, siswa_id, mapel_id, tutor_utama_id, tutor_aktual_id, nama_lokasi, waktu_mulai, waktu_selesai, nominal_honor, status, catatan)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'terjadwal', ?)`,
-      [cabangId, siswa_id || null, mapel_id, tutor_utama_id, tutor_utama_id, nama_lokasi || 'Ruang Utama', waktu_mulai, waktu_selesai, honor, catatan || null]
-    );
+    const rawIds = Array.isArray(siswa_ids) && siswa_ids.length > 0
+      ? siswa_ids.map((id) => Number(id)).filter((id) => Number.isFinite(id) && id > 0)
+      : siswa_id
+        ? [Number(siswa_id)]
+        : [null];
+
+    const insertedIds = [];
+    for (const sid of rawIds) {
+      if (allow_same_slot && sid) {
+        const [[already]] = await pool.query(
+          `SELECT id FROM sesi_kelas
+           WHERE siswa_id = ? AND mapel_id = ? AND tutor_aktual_id = ? AND waktu_mulai = ? AND status != 'dibatalkan'
+           LIMIT 1`,
+          [sid, mapel_id, tutor_utama_id, waktu_mulai]
+        );
+        if (already) continue;
+      }
+      const [result] = await pool.query(
+        `INSERT INTO sesi_kelas
+           (cabang_id, siswa_id, mapel_id, tutor_utama_id, tutor_aktual_id, nama_lokasi, waktu_mulai, waktu_selesai, nominal_honor, status, catatan)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'terjadwal', ?)`,
+        [cabangId, sid, mapel_id, tutor_utama_id, tutor_utama_id, nama_lokasi || 'Ruang Utama', waktu_mulai, waktu_selesai, honor, catatan || null]
+      );
+      insertedIds.push(result.insertId);
+    }
+
+    if (insertedIds.length === 0) {
+      return res.status(409).json({ message: 'Siswa tersebut sudah terdaftar di kelas ini.' });
+    }
 
     await recordAuditLog({
       req,
       modul: 'jadwal',
       aksi: 'TAMBAH',
       tipeEntitas: 'sesi_kelas',
-      idEntitas: result.insertId,
-      keterangan: `Menjadwalkan sesi baru (${waktu_mulai}) honor Rp ${honor.toLocaleString('id-ID')}`,
-      dataBaru: { siswa_id, mapel_id, tutor_utama_id, waktu_mulai, waktu_selesai, nominal_honor: honor },
+      idEntitas: insertedIds[0],
+      keterangan: `Menjadwalkan ${insertedIds.length} sesi (${waktu_mulai}) honor Rp ${honor.toLocaleString('id-ID')}`,
+      dataBaru: { siswa_ids: rawIds, mapel_id, tutor_utama_id, waktu_mulai, waktu_selesai, nominal_honor: honor },
     });
 
-    return res.status(201).json({ id: result.insertId, message: 'Sesi kelas berhasil dijadwalkan!' });
+    return res.status(201).json({
+      id: insertedIds[0],
+      count: insertedIds.length,
+      message: insertedIds.length > 1
+        ? `Berhasil menjadwalkan kelas Reguler untuk ${insertedIds.length} siswa!`
+        : 'Sesi kelas berhasil dijadwalkan!',
+    });
   } catch (err) {
     console.error('[SCHEDULE] createSesi:', err);
     return res.status(500).json({ message: 'Gagal menjadwalkan sesi.' });
@@ -210,6 +241,10 @@ export async function listPengganti(req, res) {
        LEFT JOIN siswa s ON s.id = sk.siswa_id
        JOIN tutor ta ON ta.id = sk.tutor_aktual_id
        WHERE sk.status IN ('terjadwal','berlangsung','selesai')${bId ? ` AND sk.cabang_id = ${bId}` : ''}
+         AND NOT EXISTS (
+           SELECT 1 FROM pengajuan_pengganti pp2
+           WHERE pp2.sesi_id = sk.id AND pp2.status IN ('menunggu', 'selesai')
+         )
        ORDER BY sk.waktu_mulai DESC
        LIMIT 100`
     );
@@ -231,6 +266,19 @@ export async function createPengganti(req, res) {
   try {
     const [[sesi]] = await pool.query('SELECT * FROM sesi_kelas WHERE id = ? LIMIT 1', [sesi_id]);
     if (!sesi) return res.status(404).json({ message: 'Sesi tidak ditemukan.' });
+
+    const [[dup]] = await pool.query(
+      "SELECT id, status FROM pengajuan_pengganti WHERE sesi_id = ? AND status IN ('menunggu', 'selesai') LIMIT 1",
+      [sesi_id]
+    );
+    if (dup) {
+      return res.status(409).json({
+        message:
+          dup.status === 'selesai'
+            ? 'Sesi ini sudah selesai disubstitusikan dan tidak dapat diajukan ulang.'
+            : 'Sesi ini sudah memiliki pengajuan pengganti yang menunggu persetujuan.',
+      });
+    }
 
     if (tutor_pengganti_id && Number(tutor_pengganti_id) === Number(sesi.tutor_aktual_id)) {
       return res.status(400).json({ message: 'Tutor pengganti tidak boleh sama dengan tutor yang bertugas saat ini.' });

@@ -47,6 +47,7 @@ export async function getPublicTutors(_req, res) {
        FROM tutor t
        LEFT JOIN cabang c ON c.id = t.cabang_id
        WHERE t.status_aktif = 1
+         AND (c.status_aktif = 1 OR c.id IS NULL)
        ORDER BY t.id ASC
        LIMIT 50`
     );
@@ -508,6 +509,18 @@ export async function decideAdminTutorLeave(req, res) {
 
     if (status === 'disetujui' && leave.sesi_id && penggantiId) {
       await conn.query('UPDATE sesi_kelas SET tutor_aktual_id = ? WHERE id = ?', [penggantiId, leave.sesi_id]);
+      const [[dupSub]] = await conn.query(
+        "SELECT id FROM pengajuan_pengganti WHERE sesi_id = ? AND status IN ('menunggu', 'selesai') LIMIT 1",
+        [leave.sesi_id]
+      );
+      if (!dupSub) {
+        await conn.query(
+          `INSERT INTO pengajuan_pengganti
+             (sesi_id, tutor_asal_id, tutor_pengganti_id, mode_bagi_honor, persen_pengganti, alasan, status, disetujui_oleh, selesai_pada)
+           VALUES (?, ?, ?, 'alih_penuh', 100, ?, 'selesai', ?, NOW())`,
+          [leave.sesi_id, leave.tutor_id, penggantiId, leave.alasan || 'Izin tutor disetujui admin', req.user?.sub || null]
+        );
+      }
     }
 
     await conn.commit();

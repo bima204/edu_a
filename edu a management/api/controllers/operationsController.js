@@ -532,35 +532,44 @@ export async function getAutoPayrollRecap(req, res) {
     for (const t of tutors) {
       const tCohort = t.cohort_type === 'LEGACY' ? 'LEGACY' : 'NEW';
 
-      // A. Siswa Reguler yang dipegang tutor (dari rombel + sesi reguler bulan ini)
-      const [regStudents] = await pool.query(
-        `SELECT DISTINCT s.id, s.jenjang_kelas, COALESCE(r.frekuensi_mingguan, 2) AS frek
-         FROM siswa s
-         LEFT JOIN rombel_anggota ra ON ra.siswa_id = s.id
-         LEFT JOIN rombel_kelas r ON r.id = ra.rombel_id AND r.tutor_id = ?
-         LEFT JOIN sesi_kelas sk ON sk.siswa_id = s.id AND sk.tutor_aktual_id = ? AND sk.tipe_kelas = 'REGULER' AND DATE_FORMAT(sk.waktu_mulai, '%Y-%m') = ?
-         WHERE (r.id IS NOT NULL OR sk.id IS NOT NULL) AND s.status = 'aktif'`,
-        [t.id, t.id, bulan]
+      // A. Kelas Reguler:
+      //    - Tutor LAMA (LEGACY): dibayar per anak hadir per sesi (Rp10rb SD / Rp11rb SMP / Rp12.5rb SMA)
+      //    - Tutor BARU (NEW): dibayar per meeting selesai (Rp30rb SD / Rp35rb SMP / Rp40rb SMA)
+      const [regPresenceRows] = await pool.query(
+        `SELECT sk.id AS sesi_id, s.id AS siswa_id, s.jenjang_kelas, COALESCE(r.frekuensi_mingguan, 2) AS frek
+         FROM sesi_kelas sk
+         JOIN sesi_kehadiran kh ON kh.sesi_id = sk.id AND kh.status_hadir = 'HADIR'
+         JOIN siswa s ON s.id = kh.siswa_id
+         LEFT JOIN rombel_kelas r ON r.id = sk.rombel_id
+         WHERE sk.tutor_aktual_id = ? AND sk.tipe_kelas = 'REGULER' AND sk.status = 'selesai'
+           AND DATE_FORMAT(sk.waktu_mulai, '%Y-%m') = ?`,
+        [t.id, bulan]
       );
 
       const regCount = { SD: 0, SMP: 0, SMA: 0, UMUM: 0 };
+      const regSessions = { SD: new Set(), SMP: new Set(), SMA: new Set(), UMUM: new Set() };
       let frekMinggu = 2;
-      for (const st of regStudents) {
+      for (const st of regPresenceRows) {
         const b = mapJenjangBucket(st.jenjang_kelas);
         regCount[b]++;
+        regSessions[b].add(st.sesi_id);
         if (st.frek) frekMinggu = Number(st.frek);
       }
 
-      const calcRegSub = (jenjang, count) => {
+      const calcRegSub = (jenjang, countStudents, sessionSet) => {
         const r = rateMap.get(`${tCohort}|REGULER|${jenjang}`);
-        if (!r || count === 0) return 0;
-        const basis = Math.max(1, Number(r.basis_kuota_siswa || 10));
-        return Math.round((Number(r.tarif_dasar || 0) / basis) * count);
+        if (!r) return 0;
+        if (tCohort === 'LEGACY') {
+          // Per anak hadir
+          return Math.round(Number(r.tarif_dasar || 0) * countStudents);
+        }
+        // Tutor BARU: per meeting selesai
+        return Math.round(Number(r.tarif_dasar || 0) * sessionSet.size);
       };
 
-      const regSubSD = calcRegSub('SD', regCount.SD);
-      const regSubSMP = calcRegSub('SMP', regCount.SMP);
-      const regSubSMA = calcRegSub('SMA', regCount.SMA + regCount.UMUM);
+      const regSubSD = calcRegSub('SD', regCount.SD, regSessions.SD);
+      const regSubSMP = calcRegSub('SMP', regCount.SMP, regSessions.SMP);
+      const regSubSMA = calcRegSub('SMA', regCount.SMA + regCount.UMUM, new Set([...regSessions.SMA, ...regSessions.UMUM]));
       const totalReguler = regSubSD + regSubSMP + regSubSMA;
 
       // B. Sesi Private selesai & Transport Fee
@@ -680,6 +689,21 @@ export async function saveWaTemplate(req, res) {
   }
 }
 
+function pickWaPhone(teleponWali, teleponSiswa) {
+  const wali = String(teleponWali || '').trim();
+  if (wali.replace(/\D/g, '').length >= 8) return wali;
+  const siswa = String(teleponSiswa || '').trim();
+  if (siswa.replace(/\D/g, '').length >= 8) return siswa;
+  return '';
+}
+
+function resolveNamaOrtu(s) {
+  if (s.nama_ortu && String(s.nama_ortu).trim()) return String(s.nama_ortu).trim();
+  const wali = String(s.telepon_wali || '').trim();
+  if (wali && wali.replace(/\D/g, '').length < 8) return wali;
+  return `Orang Tua ${s.nama_lengkap}`;
+}
+
 export async function getWaQueue(req, res) {
   const tab = String(req.query.tab || 'AWAL_BULAN').toUpperCase();
   const cabangId = Number(req.activeBranchId || req.user?.cabangId || 1);
@@ -691,7 +715,8 @@ export async function getWaQueue(req, res) {
               (SELECT tg.total_tagihan - tg.total_dibayar FROM tagihan tg WHERE tg.siswa_id = s.id AND tg.status != 'lunas' ORDER BY tg.id DESC LIMIT 1) AS sisa_tagihan,
               (SELECT tg.jumlah_hadir FROM tagihan tg WHERE tg.siswa_id = s.id AND tg.periode_bulan = ? LIMIT 1) AS total_sesi,
               (SELECT tg.extra_session FROM tagihan tg WHERE tg.siswa_id = s.id AND tg.periode_bulan = ? LIMIT 1) AS extra_sesi,
-              (SELECT DATE_FORMAT(sk.waktu_mulai, '%d %b %Y %H:%i') FROM sesi_kelas sk WHERE sk.siswa_id = s.id AND sk.waktu_mulai >= NOW() AND sk.status = 'terjadwal' ORDER BY sk.waktu_mulai ASC LIMIT 1) AS jadwal_berikutnya,
+              (SELECT DATE_FORMAT(sk.waktu_mulai, '%d %b %Y %H.%i') FROM sesi_kelas sk WHERE sk.siswa_id = s.id AND sk.waktu_mulai >= CURDATE() AND sk.status = 'terjadwal' ORDER BY sk.waktu_mulai ASC LIMIT 1) AS jadwal_berikutnya,
+              (SELECT DATE_FORMAT(sk.waktu_mulai, '%H.%i') FROM sesi_kelas sk WHERE sk.siswa_id = s.id AND sk.waktu_mulai >= CURDATE() AND sk.status = 'terjadwal' ORDER BY sk.waktu_mulai ASC LIMIT 1) AS jam_kelas,
               (SELECT kh.status_hadir FROM sesi_kehadiran kh JOIN sesi_kelas sk ON sk.id = kh.sesi_id WHERE kh.siswa_id = s.id AND DATE(sk.waktu_mulai) = CURDATE() ORDER BY kh.id DESC LIMIT 1) AS status_absen_hari_ini
        FROM siswa s
        WHERE s.cabang_id = ? AND s.status = 'aktif'
@@ -711,9 +736,9 @@ export async function getWaQueue(req, res) {
     const queue = filtered.map((s) => ({
       siswa_id: s.id,
       nama_siswa: s.nama_lengkap,
-      nama_ortu: `Orang Tua ${s.nama_lengkap}`,
+      nama_ortu: resolveNamaOrtu(s),
       jenjang: s.jenjang_kelas || '-',
-      no_wa: s.telepon_wali || s.telepon || '',
+      no_wa: pickWaPhone(s.telepon_wali, s.telepon),
       cohort_type: s.cohort_type,
       billing_reminder_type: s.billing_reminder_type,
       report_frequency: s.report_frequency,
@@ -721,6 +746,7 @@ export async function getWaQueue(req, res) {
       total_sesi: Number(s.total_sesi || 0),
       extra_sesi: Number(s.extra_sesi || 0),
       jadwal_berikutnya: s.jadwal_berikutnya || 'Belum dijadwalkan',
+      jam_kelas: s.jam_kelas || '14.30',
       status_absen: s.status_absen_hari_ini || 'HADIR',
     }));
 

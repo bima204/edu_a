@@ -334,20 +334,21 @@ export async function loginStudentPortal(req, res) {
       );
       siswaRow = s || null;
     } else if (identifier) {
-      const [[s]] = await pool.query(
+      const [candidates] = await pool.query(
         `SELECT s.id, s.nis, s.nama_lengkap, s.email, s.telepon, s.jenjang_kelas, s.kode_akses_wali, s.status,
                 p.kata_sandi
          FROM siswa s
          LEFT JOIN pengguna p ON p.id = s.pengguna_id
          WHERE LOWER(s.email) = LOWER(?) OR s.nis = ?
-         LIMIT 1`,
+         ORDER BY s.id DESC`,
         [identifier, identifier]
       );
-      if (s) {
+      for (const s of candidates) {
         const matchCode = s.kode_akses_wali && s.kode_akses_wali === kodeAkses;
         const matchPass = s.kata_sandi ? await bcrypt.compare(kodeAkses, s.kata_sandi) : false;
         if (matchCode || matchPass) {
           siswaRow = s;
+          break;
         }
       }
     }

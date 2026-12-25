@@ -55,6 +55,7 @@ export function SubstituteRequestsPage() {
   const [requests, setRequests] = useState<SubReq[]>([]);
   const [tutorLeaves, setTutorLeaves] = useState<TutorLeaveItem[]>([]);
   const [leaveSubPick, setLeaveSubPick] = useState<Record<number, string>>({});
+  const [activeLeaveId, setActiveLeaveId] = useState<number | null>(null);
   const [honorSummary, setHonorSummary] = useState<HonorSummary[]>([]);
   const [sesiRefs, setSesiRefs] = useState<SesiRef[]>([]);
   const [tutorRefs, setTutorRefs] = useState<Array<{ id: number; nama_lengkap: string }>>([]);
@@ -88,13 +89,14 @@ export function SubstituteRequestsPage() {
     }
   };
 
-  const handleDecideLeave = async (leaveId: number, status: 'disetujui' | 'ditolak') => {
+  const handleDecideLeave = async (leaveId: number, status: 'disetujui' | 'ditolak', tutorPenggantiId?: number | null) => {
     try {
       const res = await api.post(`/admin/tutor-leaves/${leaveId}/decide`, {
         status,
-        tutor_pengganti_id: leaveSubPick[leaveId] ? Number(leaveSubPick[leaveId]) : null,
+        tutor_pengganti_id: tutorPenggantiId ?? null,
       });
       notify('ok', res.data.message);
+      setActiveLeaveId(null);
       load();
     } catch (err: unknown) {
       notify('err', (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Gagal memproses izin.');
@@ -333,63 +335,118 @@ export function SubstituteRequestsPage() {
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {tutorLeaves.map((lv) => (
-                  <div key={lv.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
-                          {lv.jenis}
+                  <div key={lv.id} className="space-y-2.5 px-4 py-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                            {lv.jenis}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (lv.status === 'disetujui' && !lv.nama_pengganti) {
+                                setActiveLeaveId((prev) => (prev === lv.id ? null : lv.id));
+                              }
+                            }}
+                            className={`font-bold text-slate-900 dark:text-white ${
+                              lv.status === 'disetujui' && !lv.nama_pengganti ? 'underline decoration-dotted hover:text-edua-navy cursor-pointer' : ''
+                            }`}
+                          >
+                            {lv.nama_tutor}
+                          </button>
+                          <span className="text-slate-400">({formatDateID(lv.tanggal_izin)})</span>
+                        </div>
+                        <div className="mt-0.5 text-slate-600 dark:text-slate-300">
+                          Alasan: {lv.alasan}
+                          {lv.nama_mapel ? ` • Sesi: ${lv.nama_mapel}` : ''}
+                          {lv.nama_pengganti ? ` • Pengganti: ${lv.nama_pengganti}` : ''}
+                        </div>
+                      </div>
+
+                      {lv.status === 'menunggu' ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleDecideLeave(lv.id, 'disetujui')}
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-700"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Setujui Izin
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDecideLeave(lv.id, 'ditolak')}
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-50"
+                          >
+                            <XCircle className="h-3.5 w-3.5" /> Tolak
+                          </button>
+                        </div>
+                      ) : lv.status === 'disetujui' && !lv.nama_pengganti ? (
+                        <div className="flex items-center gap-2">
+                          <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold uppercase text-emerald-700">
+                            Izin Disetujui
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (lv.sesi_id) {
+                                setActiveLeaveId((prev) => (prev === lv.id ? null : lv.id));
+                              } else {
+                                const matchSesi = sesiRefs.find((s) => s.tutor_aktual_id === lv.tutor_id);
+                                setForm((prev) => ({
+                                  ...prev,
+                                  sesi_id: matchSesi ? String(matchSesi.id) : prev.sesi_id,
+                                  alasan: lv.alasan || prev.alasan,
+                                }));
+                                notify('ok', `Form pengganti disiapkan untuk ${lv.nama_tutor}. Pilih sesi & tutor pengganti di sebelah kiri.`);
+                              }
+                            }}
+                            className="rounded-lg bg-edua-navy px-3 py-1.5 text-[11px] font-bold text-white hover:bg-edua-navy-dark"
+                          >
+                            {activeLeaveId === lv.id ? 'Tutup' : 'Substitusikan Tutor'}
+                          </button>
+                        </div>
+                      ) : (
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                            lv.status === 'disetujui'
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : 'bg-rose-50 text-rose-700'
+                          }`}
+                        >
+                          {lv.status === 'disetujui' ? 'Disetujui & Tersubstitusi' : lv.status}
                         </span>
-                        <span className="font-bold text-slate-900 dark:text-white">{lv.nama_tutor}</span>
-                        <span className="text-slate-400">({formatDateID(lv.tanggal_izin)})</span>
-                      </div>
-                      <div className="mt-0.5 text-slate-600 dark:text-slate-300">
-                        Alasan: {lv.alasan}
-                        {lv.nama_mapel ? ` • Sesi: ${lv.nama_mapel}` : ''}
-                        {lv.nama_pengganti ? ` • Pengganti: ${lv.nama_pengganti}` : ''}
-                      </div>
+                      )}
                     </div>
 
-                    {lv.status === 'menunggu' ? (
-                      <div className="flex flex-wrap items-center gap-2">
+                    {activeLeaveId === lv.id && lv.status === 'disetujui' && lv.sesi_id && (
+                      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-blue-100 bg-blue-50/60 p-2.5 dark:border-blue-900/40 dark:bg-blue-950/30">
+                        <span className="text-[11px] font-bold text-edua-navy dark:text-blue-200">
+                          Pilih Tutor Pengganti untuk {lv.nama_tutor}:
+                        </span>
                         <select
                           value={leaveSubPick[lv.id] || ''}
                           onChange={(e) => setLeaveSubPick({ ...leaveSubPick, [lv.id]: e.target.value })}
-                          className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] dark:border-slate-700 dark:bg-slate-800"
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] dark:border-slate-700 dark:bg-slate-800"
                         >
-                          <option value="">-- Tanpa pilih pengganti (opsional) --</option>
+                          <option value="">-- Pilih Tutor Pengganti --</option>
                           {tutorRefs
                             .filter((t) => t.id !== lv.tutor_id)
                             .map((t) => (
                               <option key={t.id} value={t.id}>
-                                Pengganti: {t.nama_lengkap}
+                                {t.nama_lengkap}
                               </option>
                             ))}
                         </select>
                         <button
                           type="button"
-                          onClick={() => handleDecideLeave(lv.id, 'disetujui')}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
+                          disabled={!leaveSubPick[lv.id]}
+                          onClick={() => handleDecideLeave(lv.id, 'disetujui', Number(leaveSubPick[lv.id]))}
+                          className="rounded-lg bg-emerald-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-emerald-700 disabled:opacity-40"
                         >
-                          <CheckCircle2 className="h-3.5 w-3.5" /> Setujui Izin
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDecideLeave(lv.id, 'ditolak')}
-                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-50"
-                        >
-                          <XCircle className="h-3.5 w-3.5" /> Tolak
+                          Simpan Substitusi
                         </button>
                       </div>
-                    ) : (
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                          lv.status === 'disetujui'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-rose-50 text-rose-700'
-                        }`}
-                      >
-                        {lv.status}
-                      </span>
                     )}
                   </div>
                 ))}

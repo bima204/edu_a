@@ -24,8 +24,10 @@ import {
 import {
   listSiswa,
   createSiswa,
+  updateSiswa,
   updateSiswaStatus,
   updateSiswaPrefs,
+  setSiswaAccountPassword,
   bulkImportSiswa,
   deleteSiswa,
   listTutor,
@@ -78,6 +80,7 @@ import {
   listTagihan,
   createTagihan,
   recordPembayaran,
+  verifyPembayaran,
   listJurnal,
   createJurnalManual,
   getLaporanKeuangan,
@@ -134,6 +137,7 @@ import {
   updateAdminLandingFormConfig,
   listCabang,
   createCabang,
+  toggleCabangStatus,
   listApiKeys,
   createApiKey,
   deleteApiKey,
@@ -161,6 +165,24 @@ import {
   getAdminLandingIntegrationConfig,
   updateAdminLandingIntegrationConfig,
 } from './controllers/landingIntegrationController.js';
+import {
+  waSessionStatus,
+  waSessionConnect,
+  waSessionDisconnect,
+  waSendDirect,
+  waBlastDirect,
+} from './controllers/waGatewayController.js';
+import {
+  postPublicChatMessage,
+  getPublicChatHistory,
+  listWebChatSessions,
+  getWebChatMessages,
+  replyWebChatSession,
+  closeWebChatSession,
+  requestMoveToWa,
+  respondWaConsent,
+} from './controllers/webChatController.js';
+import { autoRestoreWa } from './services/whatsappService.js';
 import { verifyLandingApiKey } from './middleware/landingApiKeyMiddleware.js';
 import { verifyExamApiKey } from './middleware/examApiKeyMiddleware.js';
 import { verifyToken, requireRoles } from './middleware/authMiddleware.js';
@@ -170,7 +192,22 @@ dotenv.config({ path: path.resolve(__dirname, '../.env') });
 dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 const app = express();
+app.disable('x-powered-by');
 const PORT = Number(process.env.PORT || 5001);
+
+app.use((_req, res, next) => {
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss: ws:; frame-ancestors 'self';"
+  );
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
 
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
@@ -231,8 +268,10 @@ app.get('/api/audit-logs', verifyToken, requireRoles('owner'), getAuditLogs);
 app.get('/api/siswa', verifyToken, listSiswa);
 app.post('/api/siswa', verifyToken, createSiswa);
 app.post('/api/siswa/import', verifyToken, bulkImportSiswa);
+app.put('/api/siswa/:id', verifyToken, updateSiswa);
 app.patch('/api/siswa/:id/status', verifyToken, updateSiswaStatus);
 app.patch('/api/siswa/:id/prefs', verifyToken, updateSiswaPrefs);
+app.put('/api/siswa/:id/account', verifyToken, setSiswaAccountPassword);
 app.delete('/api/siswa/:id', verifyToken, deleteSiswa);
 
 app.get('/api/tutor', verifyToken, listTutor);
@@ -265,6 +304,7 @@ app.post('/api/pengganti/:id/reject', verifyToken, rejectPengganti);
 app.get('/api/keuangan/tagihan', verifyToken, listTagihan);
 app.post('/api/keuangan/tagihan', verifyToken, createTagihan);
 app.post('/api/keuangan/tagihan/:id/bayar', verifyToken, recordPembayaran);
+app.post('/api/keuangan/pembayaran/:id/verify', verifyToken, verifyPembayaran);
 
 app.get('/api/akuntansi/jurnal', verifyToken, listJurnal);
 app.post('/api/akuntansi/jurnal', verifyToken, createJurnalManual);
@@ -296,6 +336,7 @@ app.post('/api/reviews', verifyToken, createReview);
 app.get('/api/public/landing-config', getLandingConfig);
 app.get('/api/cabang', verifyToken, listCabang);
 app.post('/api/cabang', verifyToken, requireRoles('owner'), createCabang);
+app.patch('/api/cabang/:id/status', verifyToken, requireRoles('owner'), toggleCabangStatus);
 app.get('/api/integrasi/api-keys', verifyToken, requireRoles('owner'), listApiKeys);
 app.post('/api/integrasi/api-keys', verifyToken, requireRoles('owner'), createApiKey);
 app.delete('/api/integrasi/api-keys/:id', verifyToken, requireRoles('owner'), deleteApiKey);
@@ -386,11 +427,35 @@ app.post('/api/wa/templates', verifyToken, saveWaTemplate);
 app.put('/api/wa/templates/:id', verifyToken, saveWaTemplate);
 app.get('/api/wa/queue', verifyToken, getWaQueue);
 app.post('/api/wa/logs', verifyToken, logWaBlast);
+app.get('/api/wa/session/status', verifyToken, waSessionStatus);
+app.post('/api/wa/session/connect', verifyToken, waSessionConnect);
+app.post('/api/wa/session/disconnect', verifyToken, waSessionDisconnect);
+app.post('/api/wa/send-direct', verifyToken, waSendDirect);
+app.post('/api/wa/blast-direct', verifyToken, waBlastDirect);
+
+// Live Web CS Chatbot (Landing Page <-> Management)
+app.post('/api/public/chat/message', postPublicChatMessage);
+app.get('/api/public/chat/history', getPublicChatHistory);
+app.post('/api/public/chat/wa-consent', respondWaConsent);
+app.get('/api/chat/sessions', verifyToken, listWebChatSessions);
+app.get('/api/chat/sessions/:id/messages', verifyToken, getWebChatMessages);
+app.post('/api/chat/sessions/:id/reply', verifyToken, replyWebChatSession);
+app.post('/api/chat/sessions/:id/request-wa', verifyToken, requestMoveToWa);
+app.patch('/api/chat/sessions/:id/close', verifyToken, closeWebChatSession);
 
 // Production: sajikan hasil build Vite dari dist/
 const distDir = path.resolve(__dirname, '../dist');
 if (process.env.NODE_ENV === 'production' && fs.existsSync(distDir)) {
-  app.use(express.static(distDir));
+  app.use(
+    express.static(distDir, {
+      maxAge: '7d',
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('index.html')) {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+      },
+    })
+  );
   app.get('*', (_req, res) => {
     res.sendFile(path.join(distDir, 'index.html'));
   });
@@ -406,6 +471,7 @@ async function start() {
 
   app.listen(PORT, () => {
     console.log(`[API] EduA Management API aktif di http://localhost:${PORT}`);
+    setTimeout(() => autoRestoreWa().catch(() => {}), 3000);
   });
 }
 

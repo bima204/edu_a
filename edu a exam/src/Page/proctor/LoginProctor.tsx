@@ -22,9 +22,9 @@ const FEATURE_PILLS = [
 export const LoginProctor: React.FC = () => {
   const navigate = useNavigate();
   const [nomorInduk, setNomorInduk] = useState(
-    () => localStorage.getItem('edua_exam_remember_proctor') || 'admin'
+    () => localStorage.getItem('edua_exam_remember_proctor') || ''
   );
-  const [kataSandi, setKataSandi] = useState('admin123');
+  const [kataSandi, setKataSandi] = useState('');
   const [rememberSession, setRememberSession] = useState(
     () => !!localStorage.getItem('edua_exam_remember_proctor')
   );
@@ -165,7 +165,7 @@ export const LoginProctor: React.FC = () => {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="mt-7 space-y-5">
+            <form onSubmit={handleSubmit} autoComplete="off" className="mt-7 space-y-5">
               <div>
                 <label className="mb-1.5 block text-sm font-semibold text-slate-700">
                   Username / NIP Pengawas

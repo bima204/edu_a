@@ -1,6 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { CreditCard, Plus, CheckCircle2, AlertCircle, Banknote } from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { CreditCard, Plus, CheckCircle2, AlertCircle, Banknote, Image as ImageIcon, ExternalLink, X, Search } from 'lucide-react';
 import { api } from '@/services/api';
+import { RupiahInput } from '@/components/RupiahInput';
+import { PaginationBar } from '@/components/PaginationBar';
 import { formatDateID, formatRupiah } from '@/lib/format';
 
 interface Tagihan {
@@ -12,9 +14,28 @@ interface Tagihan {
   total_dibayar: number;
   jatuh_tempo: string;
   status: 'belum_lunas' | 'sebagian' | 'lunas' | 'kadaluarsa' | 'batal';
+  latest_pembayaran_id?: number | null;
+  latest_url_bukti?: string | null;
+  latest_pembayaran_status?: string | null;
+  latest_pembayaran_nominal?: number | null;
+  latest_diverifikasi_oleh?: number | null;
 }
 
 interface SiswaRef { id: number; nis: string; nama_lengkap: string; }
+
+interface PembayaranRow {
+  id: number;
+  tagihan_id: number;
+  nomor_tagihan: string;
+  nama_siswa: string;
+  metode: string;
+  nominal: number;
+  referensi_gateway: string | null;
+  url_bukti: string | null;
+  diverifikasi_oleh?: number | null;
+  status: string;
+  dibayar_pada: string;
+}
 
 const STATUS_BADGE: Record<Tagihan['status'], string> = {
   belum_lunas: 'bg-edua-red-soft text-edua-red',
@@ -26,6 +47,12 @@ const STATUS_BADGE: Record<Tagihan['status'], string> = {
 
 export function BillingPage() {
   const [rows, setRows] = useState<Tagihan[]>([]);
+  const [billSearch, setBillSearch] = useState('');
+  const [billStatus, setBillStatus] = useState('');
+  const [billPage, setBillPage] = useState(1);
+  const [pembayaran, setPembayaran] = useState<PembayaranRow[]>([]);
+  const [payPage, setPayPage] = useState(1);
+  const [previewProof, setPreviewProof] = useState<PembayaranRow | null>(null);
   const [siswa, setSiswa] = useState<SiswaRef[]>([]);
   const [paying, setPaying] = useState<Tagihan | null>(null);
   const [payForm, setPayForm] = useState({ nominal: '', metode: 'tunai' });
@@ -46,6 +73,7 @@ export function BillingPage() {
     try {
       const res = await api.get('/keuangan/tagihan');
       setRows(res.data.tagihan || []);
+      setPembayaran(res.data.pembayaran || []);
       setSiswa(res.data.refs?.siswa || []);
     } catch {
       notify('err', 'Gagal memuat data tagihan.');
@@ -55,6 +83,28 @@ export function BillingPage() {
   useEffect(() => {
     load();
   }, []);
+
+  const filteredBills = useMemo(() => {
+    const q = billSearch.trim().toLowerCase();
+    return rows.filter((t) => {
+      if (billStatus && t.status !== billStatus) return false;
+      if (!q) return true;
+      return (
+        (t.nama_siswa || '').toLowerCase().includes(q) ||
+        (t.nomor_tagihan || '').toLowerCase().includes(q)
+      );
+    });
+  }, [rows, billSearch, billStatus]);
+
+  const pagedBills = useMemo(
+    () => filteredBills.slice((billPage - 1) * 10, billPage * 10),
+    [filteredBills, billPage]
+  );
+
+  const pagedPayments = useMemo(
+    () => pembayaran.slice((payPage - 1) * 10, payPage * 10),
+    [pembayaran, payPage]
+  );
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
@@ -84,6 +134,17 @@ export function BillingPage() {
       load();
     } catch (err: unknown) {
       notify('err', (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Gagal mencatat pembayaran.');
+    }
+  };
+
+  const handleVerifyPayment = async (pembayaranId: number) => {
+    try {
+      const res = await api.post(`/keuangan/pembayaran/${pembayaranId}/verify`);
+      notify('ok', res.data.message);
+      setPreviewProof(null);
+      load();
+    } catch (err: unknown) {
+      notify('err', (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Gagal memverifikasi pembayaran.');
     }
   };
 
@@ -180,13 +241,11 @@ export function BillingPage() {
               <option key={s.id} value={s.id}>{s.nama_lengkap} ({s.nis})</option>
             ))}
           </select>
-          <input
-            type="number"
-            min={1000}
+          <RupiahInput
             required
             placeholder="Nominal Tagihan (Rp)"
             value={form.total_tagihan}
-            onChange={(e) => setForm({ ...form, total_tagihan: e.target.value })}
+            onValueChange={(v) => setForm({ ...form, total_tagihan: v })}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm outline-none focus:border-edua-navy dark:border-slate-700 dark:bg-slate-800"
           />
           <input
@@ -201,7 +260,36 @@ export function BillingPage() {
           </button>
         </form>
 
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:col-span-2">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+            <div className="relative flex-1 min-w-[180px]">
+              <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={billSearch}
+                onChange={(e) => {
+                  setBillSearch(e.target.value);
+                  setBillPage(1);
+                }}
+                placeholder="Cari siswa atau nomor tagihan..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-edua-navy dark:border-slate-700 dark:bg-slate-800"
+              />
+            </div>
+            <select
+              value={billStatus}
+              onChange={(e) => {
+                setBillStatus(e.target.value);
+                setBillPage(1);
+              }}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold outline-none dark:border-slate-700 dark:bg-slate-800"
+            >
+              <option value="">Semua Status</option>
+              <option value="belum_lunas">Belum Lunas</option>
+              <option value="sebagian">Sebagian</option>
+              <option value="lunas">Lunas</option>
+            </select>
+          </div>
+          <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-800/50">
               <tr>
@@ -213,14 +301,14 @@ export function BillingPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {rows.length === 0 ? (
+              {pagedBills.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-8 text-center text-sm text-slate-400">
                     Belum ada tagihan. Buat tagihan pertama lalu klik <strong>Bayar</strong> untuk melihat Auto-Jurnal!
                   </td>
                 </tr>
               ) : (
-                rows.map((t) => {
+                pagedBills.map((t) => {
                   const sisa = Number(t.total_tagihan) - Number(t.total_dibayar);
                   return (
                     <tr key={t.id}>
@@ -239,17 +327,53 @@ export function BillingPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        {sisa > 0 && (
-                          <button
-                            onClick={() => {
-                              setPaying(t);
-                              setPayForm({ nominal: String(sisa), metode: 'transfer_manual' });
-                            }}
-                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
-                          >
-                            <Banknote className="h-3.5 w-3.5" /> Bayar
-                          </button>
-                        )}
+                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                          {t.latest_url_bukti && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewProof({
+                                  id: Number(t.latest_pembayaran_id || 0),
+                                  tagihan_id: t.id,
+                                  nomor_tagihan: t.nomor_tagihan,
+                                  nama_siswa: t.nama_siswa,
+                                  metode: 'transfer_manual',
+                                  nominal: Number(t.latest_pembayaran_nominal || t.total_tagihan),
+                                  referensi_gateway: null,
+                                  url_bukti: t.latest_url_bukti || null,
+                                  diverifikasi_oleh: t.latest_diverifikasi_oleh ?? null,
+                                  status: t.latest_pembayaran_status || 'menunggu',
+                                  dibayar_pada: t.jatuh_tempo,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-edua-navy hover:bg-blue-100 dark:bg-blue-950/50 dark:text-blue-300"
+                            >
+                              <ImageIcon className="h-3.5 w-3.5" /> Bukti TF
+                            </button>
+                          )}
+                          {t.latest_url_bukti &&
+                            t.latest_pembayaran_id &&
+                            (t.latest_pembayaran_status === 'menunggu' || !t.latest_diverifikasi_oleh) && (
+                              <button
+                                type="button"
+                                onClick={() => handleVerifyPayment(t.latest_pembayaran_id!)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-edua-navy px-2.5 py-1 text-[11px] font-bold text-white hover:bg-edua-navy-dark"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" /> Verifikasi
+                              </button>
+                            )}
+                          {sisa > 0 && (
+                            <button
+                              onClick={() => {
+                                setPaying(t);
+                                setPayForm({ nominal: String(sisa), metode: 'transfer_manual' });
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
+                            >
+                              <Banknote className="h-3.5 w-3.5" /> Bayar
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -257,8 +381,155 @@ export function BillingPage() {
               )}
             </tbody>
           </table>
+          </div>
+          <PaginationBar page={billPage} totalItems={filteredBills.length} onPageChange={setBillPage} label="tagihan" />
         </div>
       </div>
+
+      {/* Riwayat Pembayaran & Bukti Transfer */}
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white">Riwayat Pembayaran &amp; Bukti Transfer</h2>
+          <p className="text-xs text-slate-500">Klik tombol Lihat Bukti TF untuk memeriksa foto bukti transfer dari siswa/orang tua.</p>
+        </div>
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-800/50">
+            <tr>
+              <th className="px-4 py-3">Siswa / Tagihan</th>
+              <th className="px-4 py-3">Metode</th>
+              <th className="px-4 py-3 text-right">Nominal</th>
+              <th className="px-4 py-3">Waktu</th>
+              <th className="px-4 py-3 text-right">Bukti Transfer</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {pagedPayments.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="px-4 py-6 text-center text-xs text-slate-400">
+                  Belum ada riwayat pembayaran tercatat.
+                </td>
+              </tr>
+            ) : (
+              pagedPayments.map((p) => (
+                <tr key={p.id}>
+                  <td className="px-4 py-3">
+                    <div className="font-semibold">{p.nama_siswa}</div>
+                    <div className="font-mono text-[11px] text-slate-400">{p.nomor_tagihan}</div>
+                  </td>
+                  <td className="px-4 py-3 text-xs uppercase font-semibold text-slate-600 dark:text-slate-300">
+                    {p.metode.replace(/_/g, ' ')}
+                    {p.referensi_gateway && (
+                      <div className="font-mono text-[10px] font-normal text-slate-400">{p.referensi_gateway}</div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-right font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                    {formatRupiah(Number(p.nominal || 0))}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs text-slate-500">
+                    {formatDateID(p.dibayar_pada)}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <div className="inline-flex items-center justify-end gap-1.5">
+                      {p.url_bukti ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setPreviewProof(p)}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-bold text-edua-navy hover:bg-blue-100 dark:bg-blue-950/50 dark:text-blue-300"
+                          >
+                            <ImageIcon className="h-3.5 w-3.5" /> Lihat Bukti TF
+                          </button>
+                          {(p.status === 'menunggu' || !p.diverifikasi_oleh) ? (
+                            <button
+                              type="button"
+                              onClick={() => handleVerifyPayment(p.id)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-edua-navy px-2.5 py-1.5 text-xs font-bold text-white hover:bg-edua-navy-dark"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" /> Verifikasi
+                            </button>
+                          ) : (
+                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                              Sah
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-[11px] text-slate-400">Manual / Tanpa lampiran</span>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+        <PaginationBar page={payPage} totalItems={pembayaran.length} onPageChange={setPayPage} label="pembayaran" />
+      </div>
+
+      {/* Modal Preview Bukti Transfer */}
+      {previewProof && previewProof.url_bukti && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 px-4 backdrop-blur-sm"
+          onClick={() => setPreviewProof(null)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  Bukti Transfer — {previewProof.nama_siswa}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {previewProof.nomor_tagihan} · {formatRupiah(Number(previewProof.nominal || 0))}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewProof(null)}
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="my-4 flex items-center justify-center rounded-xl bg-slate-50 p-3 dark:bg-slate-950">
+              <img
+                src={previewProof.url_bukti}
+                alt={`Bukti Transfer ${previewProof.nama_siswa}`}
+                className="max-h-[60vh] w-auto rounded-lg object-contain"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              {previewProof.id > 0 &&
+                (previewProof.status === 'menunggu' || !previewProof.diverifikasi_oleh) && (
+                  <button
+                    type="button"
+                    onClick={() => handleVerifyPayment(previewProof.id)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Verifikasi Sah &amp; Lunaskan
+                  </button>
+                )}
+              <a
+                href={previewProof.url_bukti}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+              >
+                <ExternalLink className="h-3.5 w-3.5" /> Buka di Tab Baru
+              </a>
+              <button
+                type="button"
+                onClick={() => setPreviewProof(null)}
+                className="rounded-xl bg-edua-navy px-4 py-2 text-xs font-bold text-white"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal Bayar */}
       {paying && (
@@ -275,12 +546,10 @@ export function BillingPage() {
               </span>
               )
             </p>
-            <input
-              type="number"
-              min={1}
+            <RupiahInput
               required
               value={payForm.nominal}
-              onChange={(e) => setPayForm({ ...payForm, nominal: e.target.value })}
+              onValueChange={(v) => setPayForm({ ...payForm, nominal: v })}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm outline-none focus:border-edua-navy dark:border-slate-700 dark:bg-slate-800"
             />
             <select

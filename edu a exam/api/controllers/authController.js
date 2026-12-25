@@ -161,7 +161,7 @@ export async function loginStudent(req, res) {
 }
 
 /**
- * Login Dosen Pengawas / Admin (NIP & Password Bcrypt)
+ * Login Pengawas / Admin (NIP & Password Bcrypt)
  */
 export async function loginProctor(req, res) {
   try {
@@ -187,13 +187,13 @@ export async function loginProctor(req, res) {
         const hashedPassword = await bcrypt.hash('admin123', 10);
         const [insertRes] = await pool.query(
           `INSERT INTO pengguna (nomor_induk, nama_lengkap, email, kata_sandi, peran) 
-           VALUES (?, 'Dosen Pengawas Utama', 'proctor@stbtoefl.ac.id', ?, 'pengawas')`,
+           VALUES (?, 'Pengawas Utama', 'proctor@stbtoefl.ac.id', ?, 'pengawas')`,
           [nomor_induk.trim(), hashedPassword]
         );
         users.push({
           id: insertRes.insertId,
           nomor_induk: nomor_induk.trim(),
-          nama_lengkap: 'Dosen Pengawas Utama',
+          nama_lengkap: 'Pengawas Utama',
           email: 'proctor@stbtoefl.ac.id',
           kata_sandi: hashedPassword,
           peran: 'pengawas'

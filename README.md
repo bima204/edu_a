@@ -6,7 +6,7 @@ Tiga sistem terintegrasi dengan **`edu a management`** sebagai **Single Source o
 | :--- | :--- | :--- | :--- | :--- |
 | **edu a management** | `:5173` | `:5001` | `edua_management` | Pusat operasional, CRM/prospek, siswa, tutor, jadwal, tagihan, akuntansi, laporan belajar, skor ujian, & konfigurasi form |
 | **edu a exam** | `:5174` | `:5002` | `eduaexam` | Platform ujian online CBT via HP/Laptop (Token unik per peserta, WA Blast, Room Scan Panorama AI, & snapshot berkala retensi 3 hari) |
-| **commpany profile edu a** | `:5175` | `:5005` | `landingpageedua` | Website publik multi-tema (GSAP + 3D Gallery), form `/daftar` dinamis, CMS `/admin`, Sandbox Payment Gateway, Portal Siswa/Ortu (`/siswa`), & Portal Tutor (`/tutor`) |
+| **edua_landing-page** | `:5175` | `:5005` | `landingpageedua` | Website publik multi-tema (GSAP + 3D Gallery), form `/daftar` dinamis, CMS `/admin`, Sandbox Payment Gateway, Portal Siswa/Ortu (`/siswa`), & Portal Tutor (`/tutor`) |
 
 ---
 
@@ -36,10 +36,16 @@ Tiga sistem terintegrasi dengan **`edu a management`** sebagai **Single Source o
    - Menyalin `.env.example` → `.env` di ketiga folder project.
    - Menjalankan `npm install` di frontend dan folder `api/` untuk ketiga sistem.
    - Menjalankan migrasi database (`npm run migrate`) di ketiga sistem.
-5. *(Opsional)* Jika username/password/port MySQL di PC baru berbeda (bukan `root` tanpa password di port `3306`), edit file `.env` di masing-masing folder (`edu a management/.env`, `edu a exam/.env`, `commpany profile edu a/.env`) lalu jalankan ulang `npm run migrate` di folder terkait.
+5. *(Opsional)* Jika username/password/port MySQL di PC baru berbeda (bukan `root` tanpa password di port `3306`), edit file `.env` di masing-masing folder (`edu a management/.env`, `edu a exam/.env`, `edua_landing-page/.env`) lalu jalankan ulang `npm run migrate` di folder terkait.
 
-### Menjalankan Ketiga Sistem
-Buka **3 terminal terpisah** di folder `edu_a`:
+### Menjalankan Ketiga Sistem Sekaligus (1 Perintah dari Folder Induk)
+Cukup jalankan dari root folder `edu_a`:
+```powershell
+npm run dev
+```
+*(Atau `.\setup.ps1 -Migrate -Dev` pada PC baru untuk langsung install, migrasi DB, dan menyalakan semua server serentak).*
+
+Jika ingin menjalankan terpisah di **3 terminal**:
 ```powershell
 # Terminal 1 — EduA Management
 cd "edu a management"; npm run dev
@@ -48,7 +54,7 @@ cd "edu a management"; npm run dev
 cd "edu a exam"; npm run dev
 
 # Terminal 3 — Company Profile & Portal Siswa/Tutor
-cd "commpany profile edu a"; npm run dev
+cd "edua_landing-page"; npm run dev
 ```
 
 ---
@@ -101,8 +107,8 @@ Pastikan aplikasi target sudah berjalan (`npm run dev`), lalu di folder root `ed
 ---
 
 ## 4. Alur Integrasi Utama (Tanpa Double Entry)
-1. **Website & CMS (`commpany profile edu a`):** Landing page menggunakan desain multi-tema (Astronot, Blueprint, Lab Sirkuit, Tata Surya, Kompas, & Jungle) dengan scroll-spy navbar, daftar tutor & ulasan live dari `edu a management`, serta form kontak yang langsung diarahkan ke WhatsApp (tanpa kotak pesan masuk terpisah di CMS).
-2. **Form Daftar Dinamis:** Diatur dari `edu a management` (*Ecosystem → Company Profile & Pembayaran → Atur Form Daftar*), di-render di `/daftar` (`commpany profile edu a`), dan submit langsung ke tabel `prospek` & akun `siswa` (status awal *Pendaftar*).
+1. **Website & CMS (`edua_landing-page`):** Landing page menggunakan desain multi-tema (Astronot, Blueprint, Lab Sirkuit, Tata Surya, Kompas, & Jungle) dengan scroll-spy navbar, daftar tutor & ulasan live dari `edu a management`, serta form kontak yang langsung diarahkan ke WhatsApp (tanpa kotak pesan masuk terpisah di CMS).
+2. **Form Daftar Dinamis:** Diatur dari `edu a management` (*Ecosystem → Company Profile & Pembayaran → Atur Form Daftar*), di-render di `/daftar` (`edua_landing-page`), dan submit langsung ke tabel `prospek` & akun `siswa` (status awal *Pendaftar*).
 3. **Pembayaran & Aktivasi Siswa:** Pembayaran di `/siswa` (Transfer Manual / QRIS / VA / Sandbox) otomatis mengirim webhook ke `edu a management` → mengaktifkan status **Siswa Aktif**, melunasi `tagihan`, dan memposting jurnal ke `jurnal_umum`.
 4. **Portal Siswa & Ortu (`/siswa`):** Menampilkan tagihan, jadwal belajar, catatan tutor, event spesial liburan, skor TOEFL (`exam_results`), serta fitur ulasan bintang yang tampil di Landing Page.
 5. **Sync Peserta, WA Blast & Skor Ujian:** Dari `edu a management` (*Ecosystem → EduA Exam*), kirim siswa ke sesi ujian; di `edu a exam`, peserta mendapat token unik pribadi (bisa dikirim otomatis via **WA Blast**), melakukan **Room Scan Panorama AI**, dan setelah submit ujian, skor TOEFL otomatis masuk kembali ke Management.

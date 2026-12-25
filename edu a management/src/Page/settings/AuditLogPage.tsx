@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ShieldCheck, RefreshCw } from 'lucide-react';
 import { api } from '@/services/api';
+import { PaginationBar } from '@/components/PaginationBar';
 import { formatDateID, formatTime24 } from '@/lib/format';
 
 interface AuditLogRow {
@@ -17,6 +18,7 @@ interface AuditLogRow {
 
 export function AuditLogPage() {
   const [logs, setLogs] = useState<AuditLogRow[]>([]);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
 
   const fetchLogs = async () => {
@@ -74,7 +76,7 @@ export function AuditLogPage() {
                 </td>
               </tr>
             ) : (
-              logs.map((row) => (
+              logs.slice((page - 1) * 10, page * 10).map((row) => (
                 <tr key={row.id}>
                   <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-500">
                     {formatDateID(row.dibuat_pada)} {formatTime24(row.dibuat_pada)}
@@ -98,6 +100,7 @@ export function AuditLogPage() {
             )}
           </tbody>
         </table>
+        <PaginationBar page={page} totalItems={logs.length} onPageChange={setPage} label="log" />
       </div>
     </div>
   );
