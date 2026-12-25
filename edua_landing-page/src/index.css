@@ -1,0 +1,282 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+
+  --color-ink: #0b1220;
+  --color-ink-soft: #55617a;
+  --color-ink-muted: #7a869c;
+
+  --color-primary: #142d88;
+  --color-primary-dark: #0f2167;
+  --color-primary-mid: #1e40af;
+  --color-blue: #142d88;
+  --color-blue-dark: #0f2167;
+  --color-blue-soft: #eef2ff;
+  --color-blue-border: #c7d2fe;
+  --color-accent: #e31e24;
+  --color-accent-dark: #b91c1c;
+  --color-accent-soft: #fee2e2;
+
+  --color-page: #e9edf3;
+  --color-surface: #f6f9ff;
+  --color-surface-strong: #eef4ff;
+  --color-card: #ffffff;
+  --color-border: #e6edf9;
+  --color-border-strong: #d8e3f5;
+  --color-green: #059669;
+
+  --shadow-card:
+    0 32px 70px -34px rgba(24, 64, 150, 0.28),
+    0 10px 26px -18px rgba(15, 23, 42, 0.12);
+  --shadow-soft:
+    0 20px 46px -28px rgba(24, 64, 150, 0.24),
+    0 6px 18px -12px rgba(15, 23, 42, 0.08);
+  --shadow-glass:
+    0 30px 64px -28px rgba(10, 40, 110, 0.45),
+    0 8px 22px -12px rgba(15, 23, 42, 0.16);
+  --shadow-float: 0 24px 50px -24px rgba(11, 40, 100, 0.35);
+
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
+  --radius-2xl: 32px;
+  --radius-pill: 999px;
+}
+
+:root {
+  --edua-primary: #142d88;
+  --edua-primary-dark: #0f2167;
+  --edua-accent: #e31e24;
+  --edua-btn-start: #142d88;
+  --edua-btn-end: #1e40af;
+  --edua-btn-text: #ffffff;
+  --edua-wave-left: #dbeafe;
+  --edua-wave-right: #fee2e2;
+  --edua-bg-page: #fafaf9;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  body {
+    background-color: #ffffff;
+    color: #0f172a;
+    overflow-x: hidden;
+  }
+}
+
+.edua-hero-bg {
+  background:
+    radial-gradient(50% 45% at 12% 10%, color-mix(in srgb, var(--edua-wave-left) 38%, transparent), transparent 70%),
+    radial-gradient(45% 40% at 88% 8%, color-mix(in srgb, var(--edua-wave-right) 28%, transparent), transparent 70%),
+    #fbfbfa;
+}
+
+.edua-btn-primary {
+  background: linear-gradient(90deg, var(--edua-btn-start) 0%, var(--edua-btn-end) 100%);
+  color: var(--edua-btn-text);
+  box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--edua-btn-start) 55%, transparent);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.edua-btn-primary:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow: 0 14px 28px -10px color-mix(in srgb, var(--edua-btn-start) 65%, transparent);
+}
+
+.edua-btn-primary:active {
+  transform: translateY(0px);
+}
+
+.edua-card-shadow {
+  box-shadow:
+    0 24px 60px -18px rgba(20, 45, 136, 0.14),
+    0 6px 20px -8px rgba(15, 23, 42, 0.06);
+}
+
+.edua-mockup-shadow {
+  box-shadow:
+    0 28px 65px -16px rgba(15, 23, 42, 0.18),
+    0 8px 22px -6px rgba(20, 45, 136, 0.12);
+}
+
+.edua-soft-shadow {
+  box-shadow: 0 12px 32px -14px rgba(20, 45, 136, 0.1);
+}
+
+@utility bg-hero {
+  background:
+    radial-gradient(58% 48% at 88% 12%, color-mix(in srgb, var(--edua-accent, #e31e24) 26%, transparent), transparent 65%),
+    radial-gradient(68% 55% at 14% 4%, color-mix(in srgb, var(--edua-primary, #142d88) 45%, #3b82f6), transparent 62%),
+    linear-gradient(165deg, color-mix(in srgb, var(--edua-primary-dark, #0f2167) 85%, #000) 0%, var(--edua-primary, #142d88) 54%, var(--edua-btn-end, #1e40af) 100%);
+}
+
+@utility bg-panel {
+  background:
+    radial-gradient(60% 70% at 100% 0%, color-mix(in srgb, var(--edua-accent, #e31e24) 22%, transparent), transparent 58%),
+    linear-gradient(150deg, var(--edua-btn-end, #1e40af) 0%, var(--edua-primary, #142d88) 55%, var(--edua-primary-dark, #0f2167) 100%);
+}
+
+@utility bg-cta {
+  background:
+    radial-gradient(60% 110% at 92% 0%, color-mix(in srgb, var(--edua-accent, #e31e24) 34%, transparent), transparent 56%),
+    radial-gradient(50% 90% at 10% 100%, rgba(59, 130, 246, 0.25), transparent 60%),
+    linear-gradient(135deg, color-mix(in srgb, var(--edua-primary-dark, #0f2167) 85%, #000) 0%, var(--edua-primary, #142d88) 54%, var(--edua-btn-end, #1e40af) 100%);
+}
+
+@utility bg-about {
+  background:
+    radial-gradient(60% 60% at 100% 0%, rgba(47, 107, 255, 0.09), transparent 70%),
+    linear-gradient(160deg, #ffffff 0%, #f2f8ff 100%);
+}
+
+@keyframes program-swap {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@utility animate-program-swap {
+  animation: program-swap 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes bento-trace {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+
+@utility animate-bento-trace {
+  animation: bento-trace 3.4s linear infinite;
+}
+
+@keyframes bento-glow {
+  0%, 100% { opacity: 0.28; }
+  50% { opacity: 0.85; }
+}
+
+@utility animate-bento-glow {
+  animation: bento-glow 4.6s ease-in-out infinite;
+}
+
+/* ============================================================
+   CMS Studio — tema terang selaras landing page EduA
+   ============================================================ */
+.cms-studio {
+  color-scheme: light;
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+.cms-studio-panel {
+  color-scheme: light;
+  color: #0f172a;
+}
+
+.cms-studio-panel input:not([type='color']):not([type='checkbox']):not([type='radio']),
+.cms-studio-panel textarea,
+.cms-studio-panel select {
+  background-color: #f7faff;
+  border-color: #e2e8f0;
+  color: #0f172a;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.cms-studio-panel textarea {
+  background-color: #f7faff !important;
+  color: #0f172a !important;
+}
+
+.cms-studio-panel input:not([type='color'])::placeholder,
+.cms-studio-panel textarea::placeholder {
+  color: #94a3b8;
+}
+
+.cms-studio-panel input:focus,
+.cms-studio-panel textarea:focus,
+.cms-studio-panel select:focus {
+  outline: none;
+  border-color: #93c5fd !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
+}
+
+.cms-studio-panel input[type='color'] {
+  border-color: #e2e8f0 !important;
+  background-color: #ffffff !important;
+}
+
+.cms-studio-panel [class*='bg-slate-950'] {
+  background-color: #f8faff !important;
+  color: #0f172a !important;
+}
+
+.cms-studio-panel [class*='text-slate-100'] {
+  color: #0f172a !important;
+}
+
+.cms-studio-panel-compact [class*='grid-cols-2'],
+.cms-studio-panel-compact [class*='sm:grid-cols-2'],
+.cms-studio-panel-compact [class*='md:grid-cols-2'],
+.cms-studio-panel-compact [class*='lg:grid-cols-2'] {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+.cms-preview-canvas {
+  background:
+    radial-gradient(42% 42% at 82% 4%, rgba(227, 30, 36, 0.05), transparent 70%),
+    radial-gradient(48% 44% at 12% 2%, rgba(20, 45, 136, 0.09), transparent 72%),
+    linear-gradient(180deg, #f4f8ff 0%, #eef4ff 55%, #f8fbff 100%);
+}
+
+@keyframes cms-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.cms-toast {
+  animation: cms-toast-in 0.22s ease-out;
+}
+
+.cms-studio-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.cms-studio-scroll::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.cms-studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.cms-studio-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+
+.cms-studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+html.edua-preview-mode {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html.edua-preview-mode::-webkit-scrollbar,
+html.edua-preview-mode body::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}

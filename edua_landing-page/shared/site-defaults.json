@@ -1,0 +1,888 @@
+{
+  "umum": {
+    "namaBrand": "EduA Indonesia",
+    "tagline": "Bimbingan Belajar SD, SMP, SMA, Mahasiswa & Umum",
+    "logoUrl": "/images/logo-edua.png",
+    "faviconUrl": "",
+    "skipLinkTeks": "Lewati ke konten utama"
+  },
+  "tema": {
+    "primaryColor": "#142d88",
+    "primaryDark": "#0f2167",
+    "accentColor": "#e31e24",
+    "btnStart": "#142d88",
+    "btnEnd": "#1e40af",
+    "btnText": "#ffffff",
+    "waveLeft": "#dbeafe",
+    "waveRight": "#fee2e2"
+  },
+  "header": {
+    "navItems": [
+      {
+        "label": "Program",
+        "href": "#program"
+      },
+      {
+        "label": "Keunggulan",
+        "href": "#fitur"
+      },
+      {
+        "label": "Tentang",
+        "href": "#tentang"
+      },
+      {
+        "label": "Visi & Misi",
+        "href": "#visi-misi"
+      },
+      {
+        "label": "Tutor",
+        "href": "#tutor"
+      },
+      {
+        "label": "Galeri",
+        "href": "#galeri"
+      },
+      {
+        "label": "Kontak",
+        "href": "#kontak"
+      }
+    ],
+    "loginTeks": "Masuk",
+    "loginLink": "/login",
+    "menuBukaTeks": "Menu",
+    "menuTutupTeks": "Tutup"
+  },
+  "hero": {
+    "eyebrow": "SD · SMP · SMA · Mahasiswa · Umum & Pegawai",
+    "judul": "Belajar bareng tutor terbaik. Nilai naik, makin percaya diri.",
+    "subjudul": "Bimbingan belajar tatap muka dan online untuk siswa SD, SMP, SMA, mahasiswa, hingga karyawan & umum. Dibimbing tutor ramah dengan jadwal fleksibel.",
+    "badgeList": [
+      "Tutor Sabar & Berpengalaman",
+      "Privat & Kelompok Kecil",
+      "Tatap Muka atau Online"
+    ],
+    "gambarHeroUrl": "/images/hero-bimbel.jpg",
+    "modeKartuKanan": "preview",
+    "judulKartuPreview": "Daftar Kelas Trial Gratis",
+    "subjudulKartuPreview": "Pilih jenjang belajar dan jadwal yang paling nyaman untukmu.",
+    "labelNama": "Nama kamu",
+    "placeholderNama": "Nama kamu (opsional)",
+    "tombolKonsultasiTeks": "Konsultasi Gratis",
+    "waPesanKonsultasi": "Saya ingin berkonsultasi tentang program belajar. Boleh dibantu informasi jenjang, jadwal, dan biayanya?",
+    "galeriJudul": "Suasana belajar di {brand}",
+    "galeriHint": "Geser atau klik foto untuk memperbesar",
+    "ratingTeks": "4.9/5 rating siswa",
+    "kataPenghubung": "bersama"
+  },
+  "tombol": {
+    "navTeks": "Daftar Sekarang",
+    "navLink": "/daftar",
+    "navBg": "#142d88",
+    "navText": "#ffffff",
+    "ctaUtamaTeks": "Daftar Kelas Trial",
+    "ctaUtamaLink": "/daftar",
+    "ctaUtamaTampil": true,
+    "ctaSekunderTeks": "Lihat Program",
+    "ctaSekunderLink": "#program",
+    "ctaSekunderTampil": true,
+    "ctaSekunderBg": "#ffffff",
+    "ctaSekunderText": "#0f172a",
+    "ctaSekunderBorder": "#e2e8f0"
+  },
+  "tentang": {
+    "eyebrow": "TENTANG EDUA INDONESIA",
+    "judul": "Teman Belajar Terpercaya dari SD hingga Dunia Kerja",
+    "deskripsi": "EduA Indonesia adalah lembaga bimbingan belajar yang menghadirkan tutor-tutor berpengalaman, komunikatif, dan sabar untuk mendampingi setiap proses belajar siswa.",
+    "paragraf2": "Kami percaya setiap peserta belajar punya gaya dan ritme masing-masing. Karena itu, kelas dirancang fleksibel — tersedia pilihan privat 1-on-1, kelompok kecil, tatap muka di cabang maupun rumah, serta kelas online interaktif.",
+    "gambarUrl": "/images/program-sma-utbk.jpg",
+    "avatarUrls": [
+      "/images/program-sma-utbk.jpg",
+      "/images/program-mahasiswa-umum.jpg",
+      "/images/hero-bimbel.jpg"
+    ],
+    "orbitLabel": "Orbit Belajar EduA",
+    "ratingTeks": "4.9/5 Rating",
+    "poinKeunggulan": [
+      "Tersedia untuk SD, SMP, SMA, Mahasiswa & Umum/Pegawai",
+      "Tutor terseleksi, ramah, dan menguasai materi",
+      "Laporan perkembangan belajar rutin untuk orang tua",
+      "Jadwal belajar fleksibel bisa request jam & hari"
+    ]
+  },
+  "visi_misi": {
+    "eyebrow": "VISI & MISI",
+    "judulSection": "Komitmen Kami untuk Masa Depan Pelajar Indonesia",
+    "visiJudul": "Visi Kami",
+    "visiIsi": "Menjadi bimbingan belajar pilihan utama keluarga dan profesional Indonesia yang mencetak generasi cerdas, percaya diri, dan siap menghadapi tantangan akademik maupun karier.",
+    "visiBadge": "Arah & Tujuan",
+    "visiPenutup": "EduA Indonesia",
+    "misiJudul": "Misi Kami",
+    "misiBadge": "Langkah Nyata",
+    "misiList": [
+      "Menghadirkan tutor berkualitas yang mengajar dengan sabar, menyenangkan, dan mudah dipahami.",
+      "Menyediakan program belajar terstruktur untuk jenjang SD, SMP, SMA, Mahasiswa, hingga Umum & Pegawai.",
+      "Memberikan fleksibilitas waktu, tempat, dan metode belajar sesuai kebutuhan setiap peserta.",
+      "Mendampingi peningkatan nilai rapor, kelulusan ujian, UTBK/SNBT, dan kompetensi kerja secara nyata."
+    ]
+  },
+  "statistik": {
+    "items": [
+      {
+        "angka": "5.000+",
+        "label": "Siswa & Alumni"
+      },
+      {
+        "angka": "180+",
+        "label": "Tutor Aktif"
+      },
+      {
+        "angka": "95%",
+        "label": "Siswa Naik Nilai"
+      },
+      {
+        "angka": "45+",
+        "label": "Area & Cabang"
+      }
+    ]
+  },
+  "logo_klien": {
+    "judulPrefix": "Dipercaya talenta dari",
+    "judulHighlight": "+5.000",
+    "judulSuffix": "alumni yang kini berkarier di",
+    "catatan": "Logo dan nama brand adalah milik masing-masing perusahaan",
+    "items": [
+      {
+        "nama": "Google",
+        "huruf": "G",
+        "warna": "#4285F4",
+        "hoverColor": "#4285F4",
+        "logoUrl": ""
+      },
+      {
+        "nama": "Tokopedia",
+        "huruf": "T",
+        "warna": "#03AC0E",
+        "hoverColor": "#03AC0E",
+        "logoUrl": ""
+      },
+      {
+        "nama": "Gojek",
+        "huruf": "G",
+        "warna": "#00AA13",
+        "hoverColor": "#00AA13",
+        "logoUrl": ""
+      },
+      {
+        "nama": "Bank Mandiri",
+        "huruf": "M",
+        "warna": "#003D79",
+        "hoverColor": "#003D79",
+        "logoUrl": ""
+      },
+      {
+        "nama": "Telkom Indonesia",
+        "huruf": "T",
+        "warna": "#E4002B",
+        "hoverColor": "#E4002B",
+        "logoUrl": ""
+      },
+      {
+        "nama": "Pertamina",
+        "huruf": "P",
+        "warna": "#0072BC",
+        "hoverColor": "#0072BC",
+        "logoUrl": ""
+      },
+      {
+        "nama": "Shopee",
+        "huruf": "S",
+        "warna": "#EE4D2D",
+        "hoverColor": "#EE4D2D",
+        "logoUrl": ""
+      },
+      {
+        "nama": "Traveloka",
+        "huruf": "T",
+        "warna": "#0064D2",
+        "hoverColor": "#0064D2",
+        "logoUrl": ""
+      },
+      {
+        "nama": "BCA",
+        "huruf": "B",
+        "warna": "#0060AF",
+        "hoverColor": "#0060AF",
+        "logoUrl": ""
+      },
+      {
+        "nama": "BRI",
+        "huruf": "B",
+        "warna": "#00529C",
+        "hoverColor": "#00529C",
+        "logoUrl": ""
+      },
+      {
+        "nama": "Unilever",
+        "huruf": "U",
+        "warna": "#1F36C7",
+        "hoverColor": "#1F36C7",
+        "logoUrl": ""
+      },
+      {
+        "nama": "XL Axiata",
+        "huruf": "X",
+        "warna": "#0075C9",
+        "hoverColor": "#0075C9",
+        "logoUrl": ""
+      }
+    ]
+  },
+  "program": {
+    "judul": "Program Kelas Resmi",
+    "judulAksen": "Edu A English Course Indonesia",
+    "konsultasiTeks": "Free Screening & Konsultasi",
+    "konsultasiWaMessage": "Halo Edu A Indonesia, saya ingin mendaftar Free Screening Class / konsultasi program belajar.",
+    "items": [
+      {
+        "id": "general-english",
+        "label": "General English",
+        "gambarUrl": "/images/program-mahasiswa-umum.jpg",
+        "gambarAlt": "Kelas General English di Edu A Indonesia",
+        "levelNote": "Remaja, Dewasa & Umum · CEFR Cambridge",
+        "tags": [
+          "CEFR Cambridge",
+          "Conversation",
+          "Audio & Video",
+          "Free Screening"
+        ],
+        "ctaLabel": "Daftar General English",
+        "waMessage": "Halo Edu A Indonesia, saya tertarik program General English. Boleh info jadwal pukul 13.00 / 14.30 / 16.00 / 18.30?",
+        "cards": [
+          {
+            "badge": "Kurikulum",
+            "judul": "Materi CEFR Cambridge English",
+            "deskripsi": "Menggunakan standar CEFR Cambridge English untuk remaja dan dewasa agar kemampuan terukur secara internasional.",
+            "footerIcon": "bookOpen",
+            "footerTeks": "CEFR Cambridge · Teens & Adults"
+          },
+          {
+            "badge": "Metode",
+            "judul": "Fokus percakapan (Conversation)",
+            "deskripsi": "Kelas secara umum berfokus pada praktik percakapan aktif agar siswa percaya diri berbicara bahasa Inggris.",
+            "footerIcon": "sparkles",
+            "footerTeks": "Speaking & Listening · Aktif"
+          },
+          {
+            "badge": "Fasilitas",
+            "judul": "Audio & Video lengkap di kelas",
+            "deskripsi": "Setiap kelas dilengkapi fasilitas audio dan video untuk melatih listening, pronunciation, dan pemahaman konteks.",
+            "footerIcon": "laptop",
+            "footerTeks": "Multimedia interaktif · Certified Tutor"
+          },
+          {
+            "badge": "Fleksibel",
+            "judul": "Free Screening & Request Jam",
+            "deskripsi": "Gratis screening class/pre-test dan konsultasi. Khusus private class bebas request jam belajar & fokus materi.",
+            "footerIcon": "calendar",
+            "footerTeks": "Sesi 13.00 · 14.30 · 16.00 · 18.30"
+          }
+        ]
+      },
+      {
+        "id": "esp",
+        "label": "English for Specific Purpose",
+        "gambarUrl": "/images/program-mahasiswa-umum.jpg",
+        "gambarAlt": "Kelas English for Specific Purpose Edu A",
+        "levelNote": "Mahasiswa, Karyawan & Profesional",
+        "tags": [
+          "CEFR Cambridge",
+          "Private / Reguler",
+          "Fokus Materi",
+          "Conversation"
+        ],
+        "ctaLabel": "Daftar ESP",
+        "waMessage": "Halo Edu A Indonesia, saya ingin mendaftar English for Specific Purpose (ESP).",
+        "cards": [
+          {
+            "badge": "Custom",
+            "judul": "Bebas request fokus materi",
+            "deskripsi": "Khusus private class, peserta bebas request jam belajar dan fokus materi sesuai bidang kerja atau studi.",
+            "footerIcon": "target",
+            "footerTeks": "Kurikulum disesuaikan · Private Class"
+          },
+          {
+            "badge": "Tutor",
+            "judul": "Certified Tutor & Capable",
+            "deskripsi": "Dibimbing langsung oleh tutor tersertifikasi dan kompeten di bidangnya untuk hasil belajar yang terarah.",
+            "footerIcon": "award",
+            "footerTeks": "Certified Tutor · Pendampingan intensif"
+          },
+          {
+            "badge": "Praktik",
+            "judul": "Fokus komunikasi profesional",
+            "deskripsi": "Latihan presentasi, korespondensi, dan percakapan kerja didukung fasilitas audio dan video lengkap.",
+            "footerIcon": "laptop",
+            "footerTeks": "Audio & Video kelas · Praktik nyata"
+          },
+          {
+            "badge": "Screening",
+            "judul": "Free Screening Class & Konsultasi",
+            "deskripsi": "Mulai dengan pre-test gratis untuk memetakan level CEFR Cambridge Anda sebelum menentukan target belajar.",
+            "footerIcon": "compass",
+            "footerTeks": "Pre-test gratis · Jadwal fleksibel"
+          }
+        ]
+      },
+      {
+        "id": "english-teenagers",
+        "label": "English for Teenagers",
+        "gambarUrl": "/images/program-sma-utbk.jpg",
+        "gambarAlt": "Kelas English for Teenagers SMP & SMA",
+        "levelNote": "Siswa SMP & SMA · CEFR Cambridge",
+        "tags": [
+          "CEFR Cambridge",
+          "Mid & Final Test",
+          "Conversation",
+          "Audio & Video"
+        ],
+        "ctaLabel": "Daftar English for Teenagers",
+        "waMessage": "Halo Edu A Indonesia, saya ingin mendaftar program English for Teenagers.",
+        "cards": [
+          {
+            "badge": "Kurikulum",
+            "judul": "CEFR Cambridge English for Teens",
+            "deskripsi": "Materi terstruktur menggunakan Cambridge English level Teens untuk membangun grammar, vocabulary, dan fluency.",
+            "footerIcon": "bookOpen",
+            "footerTeks": "Standar CEFR · SMP & SMA"
+          },
+          {
+            "badge": "Sekolah",
+            "judul": "Persiapan Mid Test & Final Test",
+            "deskripsi": "Siswa dibantu memahami materi sekolah secara tuntas sebagai persiapan menghadapi UTS/UAS dan ujian.",
+            "footerIcon": "target",
+            "footerTeks": "Pendampingan sekolah · Nilai meningkat"
+          },
+          {
+            "badge": "Speaking",
+            "judul": "Fokus percakapan & multimedia",
+            "deskripsi": "Latihan conversation interaktif di kelas dengan fasilitas audio dan video lengkap bersama Certified Tutor.",
+            "footerIcon": "sparkles",
+            "footerTeks": "Audio & Video · Percaya diri"
+          },
+          {
+            "badge": "Konsultasi",
+            "judul": "Free Screening & Pilihan Jam",
+            "deskripsi": "Tersedia Free Screening Class/pre-test dan jadwal reguler 13.00, 14.30, 16.00, 18.30 (atau request jam private).",
+            "footerIcon": "calendar",
+            "footerTeks": "Reguler & Private · Jadwal nyaman"
+          }
+        ]
+      },
+      {
+        "id": "english-children",
+        "label": "English for Children",
+        "gambarUrl": "/images/program-sd-smp.jpg",
+        "gambarAlt": "Kelas English for Children Preschool & SD",
+        "levelNote": "Preschool & SD · Cambridge & Pearson",
+        "tags": [
+          "Kindergarten Cambridge",
+          "Kids Corner Pearson",
+          "Audio & Video",
+          "Conversation"
+        ],
+        "ctaLabel": "Daftar English for Children",
+        "waMessage": "Halo Edu A Indonesia, saya ingin mendaftar program English for Children.",
+        "cards": [
+          {
+            "badge": "Preschool",
+            "judul": "Kindergarten Cambridge",
+            "deskripsi": "Untuk usia preschool menggunakan materi Kindergarten Cambridge yang menyenangkan dan ramah anak.",
+            "footerIcon": "sparkles",
+            "footerTeks": "Preschool · Cambridge Curriculum"
+          },
+          {
+            "badge": "Children",
+            "judul": "Kids Corner Pearson Australia",
+            "deskripsi": "Untuk siswa SD menggunakan materi Kids Corner produksi Pearson Australia yang kaya aktivitas visual & audio.",
+            "footerIcon": "bookOpen",
+            "footerTeks": "Pearson Australia · Siswa SD"
+          },
+          {
+            "badge": "Kelas",
+            "judul": "Audio & Video + Fokus Percakapan",
+            "deskripsi": "Anak belajar kosakata dan percakapan sehari-hari dengan dukungan perangkat audio dan video di setiap kelas.",
+            "footerIcon": "users",
+            "footerTeks": "Interaktif · Certified Tutor"
+          },
+          {
+            "badge": "Sekolah",
+            "judul": "Bantu PR, Mid & Final Test",
+            "deskripsi": "Mendampingi pemahaman materi sekolah serta Free Screening Class dan konsultasi gratis bagi orang tua.",
+            "footerIcon": "target",
+            "footerTeks": "Pre-test gratis · Jadwal 13.00–18.30"
+          }
+        ]
+      },
+      {
+        "id": "matematika-sd-smp",
+        "label": "Matematika SD & SMP",
+        "gambarUrl": "/images/program-sd-smp.jpg",
+        "gambarAlt": "Kelas Matematika SD dan SMP Edu A",
+        "levelNote": "Siswa SD & SMP · Reguler & Private",
+        "tags": [
+          "Matematika SD & SMP",
+          "Mid & Final Test",
+          "Free Screening",
+          "Private / Reguler"
+        ],
+        "ctaLabel": "Daftar Matematika SD & SMP",
+        "waMessage": "Halo Edu A Indonesia, saya ingin mendaftar program Matematika SD & SMP.",
+        "cards": [
+          {
+            "badge": "Konsep",
+            "judul": "Materi Matematika Reguler & Privat",
+            "deskripsi": "Untuk materi matematika reguler: sesuai materi sekolah; untuk privat: sesuai request fokus materi & kebutuhan siswa.",
+            "footerIcon": "bookOpen",
+            "footerTeks": "SD & SMP · Reguler & Private"
+          },
+          {
+            "badge": "Ujian Sekolah",
+            "judul": "Persiapan Mid Test & Final Test",
+            "deskripsi": "Pendampingan intensif materi sekolah dan latihan soal agar siap menghadapi ulangan harian, PTS, dan PAS.",
+            "footerIcon": "target",
+            "footerTeks": "Siap Mid & Final Test · Evaluasi rutin"
+          },
+          {
+            "badge": "Tutor",
+            "judul": "Certified Tutor & Capable",
+            "deskripsi": "Dibimbing tutor berpengalaman yang sabar menjelaskan langkah penyelesaian soal sampai siswa benar-benar paham.",
+            "footerIcon": "award",
+            "footerTeks": "Tutor terseleksi · Kelas nyaman"
+          },
+          {
+            "badge": "Fleksibel",
+            "judul": "Reguler atau Private Request Jam",
+            "deskripsi": "Pilih kelas reguler (13.00, 14.30, 16.00, 18.30) atau private class dengan bebas request jam & fokus materi.",
+            "footerIcon": "calendar",
+            "footerTeks": "Free Screening Class · Konsultasi"
+          }
+        ]
+      },
+      {
+        "id": "persiapan-tka",
+        "label": "Persiapan TKA SD & SMP",
+        "gambarUrl": "/images/program-sma-utbk.jpg",
+        "gambarAlt": "Kelas Persiapan TKA SD dan SMP Edu A",
+        "levelNote": "Siswa SD & SMP · Intensif TKA",
+        "tags": [
+          "Persiapan TKA",
+          "Drill Soal",
+          "Mid & Final Test",
+          "Free Screening"
+        ],
+        "ctaLabel": "Daftar Persiapan TKA",
+        "waMessage": "Halo Edu A Indonesia, saya ingin mendaftar program Persiapan TKA SD & SMP.",
+        "cards": [
+          {
+            "badge": "Intensif",
+            "judul": "Pemetaan materi & drill soal TKA",
+            "deskripsi": "Latihan terarah soal-soal Tes Kemampuan Akademik (TKA) SD & SMP lengkap dengan pembahasan strategi cepat.",
+            "footerIcon": "target",
+            "footerTeks": "Fokus TKA · SD & SMP"
+          },
+          {
+            "badge": "Screening",
+            "judul": "Free Screening Class / Pre-Test",
+            "deskripsi": "Evaluasi kemampuan awal siswa secara gratis untuk menentukan strategi belajar dan target nilai optimal.",
+            "footerIcon": "compass",
+            "footerTeks": "Gratis pre-test & konsultasi"
+          },
+          {
+            "badge": "Tutor",
+            "judul": "Certified Tutor & Fasilitas Lengkap",
+            "deskripsi": "Didukung tutor kompeten di bidangnya serta ruang kelas berfasilitas audio dan video untuk pembelajaran optimal.",
+            "footerIcon": "award",
+            "footerTeks": "Certified Tutor · Audio & Video"
+          },
+          {
+            "badge": "Jadwal",
+            "judul": "Pilihan jam reguler & private",
+            "deskripsi": "Tersedia sesi 13.00, 14.30, 16.00, dan 18.30, serta opsi private class untuk request jam belajar dan fokus materi.",
+            "footerIcon": "clock",
+            "footerTeks": "Reguler & Private · Siap ujian"
+          }
+        ]
+      }
+    ]
+  },
+  "keunggulan": {
+    "judul": "Lengkap untuk",
+    "judulAksen": "Semua Kebutuhan",
+    "deskripsi": "Dari pendampingan PR hingga persiapan UTBK dan keterampilan kerja, semua jenjang tersedia dengan tutor yang tepat.",
+    "bento1": {
+      "badge": "Kurikulum terpetakan",
+      "judul": "Satu sistem untuk enam jenjang",
+      "deskripsi": "Materi, target nilai, dan evaluasi setiap jenjang tersusun dalam satu peta belajar — dari Calistung sampai persiapan CPNS.",
+      "labelKiri": [
+        "SD",
+        "SMP",
+        "SMA"
+      ],
+      "labelKanan": [
+        "UTBK",
+        "KULIAH",
+        "UMUM"
+      ],
+      "labelTengah": "EduA",
+      "labelTengahSub": "SISTEM BELAJAR"
+    },
+    "bento2": {
+      "badge": "Jadwal mingguan",
+      "judul": "Slot yang menyesuaikan",
+      "status": "Tersedia",
+      "hari": [
+        "Sen",
+        "Sel",
+        "Rab",
+        "Kam",
+        "Jum"
+      ],
+      "jam": [
+        "13.00",
+        "14.30",
+        "16.00",
+        "18.30"
+      ],
+      "chipLabels": [
+        "Preschool",
+        "SD",
+        "SMP",
+        "SMA",
+        "Umum"
+      ],
+      "footerKiri": "Sesi Harian · 13.00 · 14.30 · 16.00 · 18.30 WIB",
+      "footerKanan": "Privat · Grup · Online"
+    },
+    "bento3": {
+      "badge": "Katalog program",
+      "judul": "Temukan kelas yang paling pas",
+      "filterItems": [
+        {
+          "label": "Semua",
+          "value": "semua"
+        },
+        {
+          "label": "SD",
+          "value": "sd"
+        },
+        {
+          "label": "SMP",
+          "value": "smp"
+        },
+        {
+          "label": "SMA",
+          "value": "sma"
+        },
+        {
+          "label": "Kuliah",
+          "value": "kuliah"
+        },
+        {
+          "label": "Umum",
+          "value": "umum"
+        }
+      ],
+      "sortLabel": "Jenjang",
+      "countLabel": "program",
+      "kolom": [
+        "Program",
+        "Jenjang",
+        "Format"
+      ],
+      "rows": [
+        {
+          "judul": "Bimbel SD & MI",
+          "deskripsi": "Pendampingan PR, Calistung, Matematika, IPA, dan Bahasa Inggris dengan metode bermain sambil belajar.",
+          "ikon": "bookOpen",
+          "warna": "#e31e24",
+          "jenjang": "SD",
+          "filter": "sd",
+          "format": "Privat · Grup"
+        },
+        {
+          "judul": "Bimbel SMP & MTs",
+          "deskripsi": "Penguatan konsep mata pelajaran inti, persiapan ulangan harian, PTS/PAS, dan bimbingan masuk SMA favorit.",
+          "ikon": "graduationCap",
+          "warna": "#2f6bff",
+          "jenjang": "SMP",
+          "filter": "smp",
+          "format": "Privat · Grup"
+        },
+        {
+          "judul": "Bimbel SMA, SMK & UTBK",
+          "deskripsi": "Pendalaman Matematika, Fisika, Kimia, Ekonomi, Bahasa Inggris, plus tryout dan strategi lolos PTN.",
+          "ikon": "award",
+          "warna": "#1d4ed8",
+          "jenjang": "SMA",
+          "filter": "sma",
+          "format": "Privat · Grup · Online"
+        },
+        {
+          "judul": "Bimbingan Mahasiswa",
+          "deskripsi": "Pendampingan mata kuliah jurusan, statistik, kalkulus, persiapan TOEFL/IELTS, hingga konsultasi tugas akhir.",
+          "ikon": "sparkles",
+          "warna": "#059669",
+          "jenjang": "Kuliah",
+          "filter": "kuliah",
+          "format": "Privat · Online"
+        },
+        {
+          "judul": "Kelas Umum & Pegawai",
+          "deskripsi": "Bahasa Inggris kerja, Excel & perkantoran, serta persiapan tes CPNS/BUMN untuk karyawan dan masyarakat umum.",
+          "ikon": "users",
+          "warna": "#142d88",
+          "jenjang": "Umum",
+          "filter": "umum",
+          "format": "Grup · Online"
+        }
+      ],
+      "catatanJudul": "Privat & online fleksibel.",
+      "catatanIsi": "Belajar 1-on-1 di rumah, kelompok kecil di cabang, atau kelas online interaktif sesuai jadwalmu.",
+      "tanyaJadwalTeks": "Tanya jadwal",
+      "tanyaJadwalWaMessage": "Halo EduA Indonesia, saya ingin menanyakan jadwal dan format kelas yang tersedia."
+    },
+    "bentoGrid": {
+      "card1Judul": "Belajar bersama, langsung",
+      "card1Deskripsi": "Tutor dan siswa berdiskusi dalam satu sesi interaktif, lengkap dengan pantauan progres untuk orang tua.",
+      "card1Avatars": [
+        { "src": "/images/hero-bimbel.jpg", "online": true },
+        { "src": "/images/program-sd-smp.jpg", "online": false },
+        { "src": "/images/program-sma-utbk.jpg", "online": true },
+        { "src": "/images/program-mahasiswa-umum.jpg", "online": false },
+        { "src": "/images/program-sd-smp.jpg", "online": false },
+        { "src": "/images/hero-bimbel.jpg", "online": true }
+      ],
+      "card2Judul": "Dashboard Pribadi Tiap Siswa",
+      "card2Deskripsi": "Setiap siswa punya akun & dashboard masing-masing untuk cek jadwal kelas (13.00–18.30), kehadiran, laporan belajar, dan tagihan.",
+      "card2AppTitle": "Portal Siswa EduA",
+      "card2SearchPlaceholder": "Cari jadwal atau materi",
+      "card2ActivityTitle": "Jadwal & Aktivitas",
+      "card2SortLabel": "Desember 2026",
+      "card2Classes": [
+        { "name": "English for Children", "repo": "· Reguler", "status": "Hari ini · 14.30 WIB · Ruang 1 EduA", "active": true },
+        { "name": "Matematika SD & SMP", "repo": "· Private", "status": "Kamis · 16.00 WIB · Kak Raka", "active": false },
+        { "name": "Laporan Belajar", "repo": "· Mingguan", "status": "Hadir 6/8 sesi · Siap Mid Test", "active": false }
+      ],
+      "card3Judul": "Tanya materi, langsung paham",
+      "card3Deskripsi": "Diskusikan PR, materi sekolah, atau latihan percakapan dengan tutor ramah EduA. Penjelasan runtut dan mudah diikuti.",
+      "card3StudentBadge": "SISWA",
+      "card3StudentPrompt": "Miss, boleh bantu jelaskan materi Grammar & Conversation untuk latihan besok?",
+      "card3TutorReply": "Tentu! Kita bahas contoh percakapannya langkah demi langkah di kelas jam 14.30 ya.",
+      "card4Judul": "Jadwal fleksibel & teratur",
+      "card4Deskripsi": "Pilih jam kelas reguler (13.00, 14.30, 16.00, 18.30) atau bebas request jam belajar untuk private class.",
+      "card4MonthLabel": "Desember 2026",
+      "card4WeekBadge": "Sesi Harian",
+      "card4Days": [
+        { "label": "Sen", "num": "21", "active": false },
+        { "label": "Sel", "num": "22", "active": false },
+        { "label": "Rab", "num": "23", "active": false },
+        { "label": "Kam", "num": "24", "active": true },
+        { "label": "Jum", "num": "25", "active": false }
+      ],
+      "card4Hours": ["13.00", "14.30", "16.00", "18.30"],
+      "card4Events": [
+        { "title": "General English", "col": 2, "row": 1, "rowSpan": 1, "variant": "primary", "avatars": ["/images/hero-bimbel.jpg", "/images/program-sd-smp.jpg"] },
+        { "title": "English Children", "col": 5, "row": 1, "rowSpan": 1, "variant": "light", "avatars": ["/images/program-sma-utbk.jpg"] },
+        { "title": "Matematika SD", "col": 3, "row": 2, "rowSpan": 2, "variant": "dark", "avatars": ["/images/program-mahasiswa-umum.jpg", "/images/hero-bimbel.jpg"] },
+        { "title": "English Teens", "col": 4, "row": 3, "rowSpan": 1, "variant": "soft", "avatars": ["/images/program-sd-smp.jpg"] },
+        { "title": "Conversation", "col": 2, "row": 4, "rowSpan": 1, "variant": "faded", "avatars": [] },
+        { "title": "Persiapan TKA", "col": 6, "row": 4, "rowSpan": 1, "variant": "faded", "avatars": [] }
+      ]
+    }
+  },
+  "tutor_ulasan": {
+    "sumberDataTutor": "management",
+    "sumberDataUlasan": "management",
+    "tutorEyebrow": "Tim Pengajar",
+    "tutorJudul": "Tutor Berpengalaman &",
+    "tutorJudulAksen": "Tersertifikasi",
+    "tutorDeskripsi": "Daftar pengajar aktif EduA yang siap mendampingi proses belajarmu dengan sabar dan terstruktur.",
+    "tutorTombolTeks": "Portal & Jadwal Tutor",
+    "tutorTombolLink": "/login",
+    "tutorKosongTeks": "Daftar tutor akan tampil otomatis saat terhubung ke EduA Management.",
+    "sesiLabel": "sesi mengajar",
+    "ulasanEyebrow": "Ulasan Siswa",
+    "ulasanJudul": "Apa Kata",
+    "ulasanJudulAksen": "Siswa EduA",
+    "ulasanDeskripsi": "Penilaian dan pengalaman belajar langsung dari siswa aktif EduA Indonesia.",
+    "ulasanKosongTeks": "Belum ada ulasan siswa yang dipublikasikan. Siswa aktif dapat memberikan bintang & ulasan langsung dari Portal Siswa.",
+    "ratingSuffix": "/ 5.0 · {total} Ulasan",
+    "tutorLabelPrefix": "Tutor:"
+  },
+  "galeri": {
+    "eyebrow": "Galeri · Suasana Belajar",
+    "judulBaris1": "Suasana belajar",
+    "judulBaris2": "di EduA.",
+    "deskripsi": "Momen nyata dari kelas privat, kelompok kecil, dan sesi online — tempat siswa berlatih tanpa takut salah.",
+    "infoLabel": "{count} foto · satu kelas",
+    "semuaLabel": "Semua",
+    "footerKiri": "Setiap sesi punya cerita.",
+    "footerKanan": "Tekan & geser foto untuk mengayun · Klik untuk memperbesar",
+    "kosongTeks": "Belum ada foto galeri yang ditampilkan."
+  },
+  "cta": {
+    "judul": "Siap Mulai Belajar Bareng Tutor EduA?",
+    "subjudul": "Daftar kelas konsultasi & trial sekarang. Tersedia untuk SD, SMP, SMA, Mahasiswa, dan Umum/Pegawai.",
+    "tombolTeks": "Daftar Sekarang",
+    "tombolLink": "/daftar",
+    "tombolBg": "#ffffff",
+    "tombolText": "#0f2167",
+    "waTeks": "Konsultasi gratis via WhatsApp →",
+    "waPesan": "Halo EduA Indonesia, saya ingin mendaftar kelas konsultasi & trial. Boleh dibantu informasi program, jadwal, dan biayanya?"
+  },
+  "kontak": {
+    "eyebrow": "PENDAFTARAN & KONTAK",
+    "judul": "Konsultasi Program & Jadwal Belajar",
+    "subjudul": "Tanyakan biaya, pilihan tutor, atau jadwal kelas untuk jenjang SD, SMP, SMA, Mahasiswa, maupun Umum & Pegawai. Tim EduA siap membantu.",
+    "alamat": "Edu A English Course, Komplek Masjid Al Huda, Jl. Almunawaroh Gg. Suroyudho, RT.03/RW.02, Kutabanjarnegara, Banjarnegara, Central Java 53415",
+    "email": "owner@edua.id",
+    "telepon": "+62 877-0525-8885",
+    "whatsapp": "6287705258885",
+    "jamOperasional": "Senin - Sabtu · Kelas 13.00, 14.30, 16.00, 18.30 WIB",
+    "instagram": "https://www.instagram.com/edu_a_indonesia/",
+    "facebook": "https://facebook.com",
+    "youtube": "https://youtube.com",
+    "linkedin": "https://linkedin.com",
+    "langkahList": [
+      {
+        "judul": "Pilih jenjang",
+        "deskripsi": "Tentukan jenjang atau kebutuhan belajarmu, dari SD hingga umum & pegawai."
+      },
+      {
+        "judul": "Daftar Online atau Chat WA",
+        "deskripsi": "Isi form pendaftaran online atau konsultasi dengan tim EduA untuk pilih tutor terbaik."
+      },
+      {
+        "judul": "Atur jadwal & mulai belajar",
+        "deskripsi": "Pantau jadwal, tagihan, dan progres belajar langsung dari Portal Siswa."
+      }
+    ],
+    "labelAlamat": "Alamat",
+    "labelTelepon": "Telepon",
+    "labelEmail": "Email",
+    "labelJam": "Jam Operasional",
+    "formJudul": "Konsultasi Gratis via WhatsApp",
+    "formSubjudul": "Isi formulir ini untuk membuka WhatsApp dengan pesan konsultasi yang sudah terisi otomatis.",
+    "formNamaLabel": "Nama lengkap *",
+    "formNamaPlaceholder": "Nama lengkap",
+    "formEmailLabel": "Email *",
+    "formEmailPlaceholder": "email@contoh.com",
+    "formTeleponLabel": "No. WhatsApp",
+    "formTeleponPlaceholder": "0812-xxxx-xxxx",
+    "formSubjekLabel": "Jenjang / Topik",
+    "formSubjekOptions": [
+      "Konsultasi Program & Free Screening",
+      "General English",
+      "English for Specific Purpose",
+      "English for Teenagers",
+      "English for Children",
+      "Matematika SD & SMP",
+      "Persiapan TKA SD & SMP"
+    ],
+    "formPesanLabel": "Pesan *",
+    "formPesanPlaceholder": "Tulis kebutuhan belajar atau jadwal yang diinginkan...",
+    "formTombolTeks": "Kirim via WhatsApp",
+    "formWaPrefix": "Halo EduA Indonesia, saya ingin berkonsultasi.",
+    "formFeedback": "Pesan sudah tersimpan dan disiapkan di WhatsApp. Silakan lanjutkan pengiriman di sana agar tim EduA segera merespons.",
+    "formError": "Gagal menyimpan pesan. Silakan coba lagi atau hubungi kami langsung via WhatsApp.",
+    "asideJudul": "Butuh respon lebih cepat?",
+    "asideSubjudul": "Chat langsung admin via WhatsApp",
+    "asideWaTeks": "Chat WhatsApp",
+    "asideWaPesan": "Halo EduA Indonesia, saya ingin berkonsultasi mengenai program belajar.",
+    "asideEmailTeks": "Email",
+    "asideEmailSubject": "Konsultasi Program EduA",
+    "asideEmailBody": "Halo EduA Indonesia, saya ingin bertanya tentang program belajar."
+  },
+  "footer": {
+    "deskripsi": "Lembaga bimbingan belajar terpercaya untuk SD, SMP, SMA, Mahasiswa, hingga Umum & Pegawai. Belajar lebih nyaman, terarah, dan berprestasi.",
+    "copyright": "© 2026 EduA Indonesia",
+    "judulHalaman": "Halaman",
+    "halamanLinks": [
+      {
+        "label": "Program",
+        "href": "#program"
+      },
+      {
+        "label": "Keunggulan",
+        "href": "#fitur"
+      },
+      {
+        "label": "Tentang",
+        "href": "#tentang"
+      },
+      {
+        "label": "Visi & Misi",
+        "href": "#visi-misi"
+      },
+      {
+        "label": "Tutor",
+        "href": "#tutor"
+      },
+      {
+        "label": "Galeri",
+        "href": "#galeri"
+      },
+      {
+        "label": "Kontak",
+        "href": "#kontak"
+      }
+    ],
+    "judulPortal": "Portal & Program",
+    "portalLinks": [
+      {
+        "label": "Daftar Siswa Baru",
+        "href": "/daftar",
+        "highlight": true,
+        "waMessage": ""
+      },
+      {
+        "label": "Portal Siswa & Tutor",
+        "href": "/login",
+        "highlight": false,
+        "waMessage": ""
+      },
+      {
+        "label": "SD & SMP",
+        "href": "#program",
+        "highlight": false,
+        "waMessage": ""
+      },
+      {
+        "label": "SMA & UTBK",
+        "href": "#program",
+        "highlight": false,
+        "waMessage": ""
+      },
+      {
+        "label": "Mahasiswa & Umum",
+        "href": "#program",
+        "highlight": false,
+        "waMessage": ""
+      },
+      {
+        "label": "Konsultasi Program",
+        "href": "whatsapp",
+        "highlight": false,
+        "waMessage": "Halo EduA Indonesia, saya ingin mendaftar kelas di EduA. Boleh dibantu informasi program dan jadwalnya?"
+      }
+    ],
+    "judulKontak": "Kontak",
+    "kembaliKeAtas": "Kembali ke atas ↑"
+  },
+  "kode_landing": {
+    "aktif": false,
+    "html": "",
+    "css": "",
+    "js": ""
+  }
+}
