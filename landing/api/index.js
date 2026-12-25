@@ -171,6 +171,57 @@ app.post('/api/management/portal-login', async (req, res) => {
   }
 });
 
+app.post('/api/management/chat/message', async (req, res) => {
+  try {
+    const upstream = await fetch(`${MANAGEMENT_API_BASE}/api/public/chat/message`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(req.body || {}),
+    });
+    const data = await upstream.json();
+    return res.status(upstream.status).json(data);
+  } catch (err) {
+    return res.status(502).json({
+      success: false,
+      message: 'Layanan chat EduA belum terjangkau.',
+      detail: err.message,
+    });
+  }
+});
+
+app.get('/api/management/chat/history', async (req, res) => {
+  try {
+    const token = encodeURIComponent(String(req.query.visitor_token || ''));
+    const upstream = await fetch(`${MANAGEMENT_API_BASE}/api/public/chat/history?visitor_token=${token}`);
+    const data = await upstream.json();
+    return res.status(upstream.status).json(data);
+  } catch (err) {
+    return res.status(502).json({
+      success: false,
+      message: 'Riwayat chat EduA belum terjangkau.',
+      detail: err.message,
+    });
+  }
+});
+
+app.post('/api/management/chat/wa-consent', async (req, res) => {
+  try {
+    const upstream = await fetch(`${MANAGEMENT_API_BASE}/api/public/chat/wa-consent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(req.body || {}),
+    });
+    const data = await upstream.json();
+    return res.status(upstream.status).json(data);
+  } catch (err) {
+    return res.status(502).json({
+      success: false,
+      message: 'Layanan chat EduA belum terjangkau.',
+      detail: err.message,
+    });
+  }
+});
+
 app.get('/api/management/portal/student', async (req, res) => {
   try {
     const upstream = await fetch(`${MANAGEMENT_API_BASE}/api/portal/student`, {

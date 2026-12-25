@@ -172,6 +172,16 @@ import {
   waSendDirect,
   waBlastDirect,
 } from './controllers/waGatewayController.js';
+import {
+  postPublicChatMessage,
+  getPublicChatHistory,
+  listWebChatSessions,
+  getWebChatMessages,
+  replyWebChatSession,
+  closeWebChatSession,
+  requestMoveToWa,
+  respondWaConsent,
+} from './controllers/webChatController.js';
 import { autoRestoreWa } from './services/whatsappService.js';
 import { verifyLandingApiKey } from './middleware/landingApiKeyMiddleware.js';
 import { verifyExamApiKey } from './middleware/examApiKeyMiddleware.js';
@@ -422,6 +432,16 @@ app.post('/api/wa/session/connect', verifyToken, waSessionConnect);
 app.post('/api/wa/session/disconnect', verifyToken, waSessionDisconnect);
 app.post('/api/wa/send-direct', verifyToken, waSendDirect);
 app.post('/api/wa/blast-direct', verifyToken, waBlastDirect);
+
+// Live Web CS Chatbot (Landing Page <-> Management)
+app.post('/api/public/chat/message', postPublicChatMessage);
+app.get('/api/public/chat/history', getPublicChatHistory);
+app.post('/api/public/chat/wa-consent', respondWaConsent);
+app.get('/api/chat/sessions', verifyToken, listWebChatSessions);
+app.get('/api/chat/sessions/:id/messages', verifyToken, getWebChatMessages);
+app.post('/api/chat/sessions/:id/reply', verifyToken, replyWebChatSession);
+app.post('/api/chat/sessions/:id/request-wa', verifyToken, requestMoveToWa);
+app.patch('/api/chat/sessions/:id/close', verifyToken, closeWebChatSession);
 
 // Production: sajikan hasil build Vite dari dist/
 const distDir = path.resolve(__dirname, '../dist');
